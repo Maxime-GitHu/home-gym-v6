@@ -1,5 +1,20 @@
 # Home Gym V8.0.1
 
+## Changements de la V8 à la V8.0.1
+
+- Avant de remplacer les données V7, la migration et l’import vérifient que chaque valeur d’origine est conservée. Le numéro de schéma passe de 2 à 3.
+- Au démarrage, l’application relit la copie de sécurité avant d’écrire les données converties.
+- En cas d’échec, une alerte explique le problème. Les données locales restent intactes et les enregistrements courants sont bloqués en cas d’échec au démarrage.
+
+## Changements de la V7 à la V8
+
+- Programme A de 19 à 23 séries avec développé épaules, curl bilatéral à trois séries et nouvel ordre. Curl et élévations latérales passent à l’élastique. B conserve 21 séries.
+- Éditeur A/B dans Réglages pour modifier les exercices, leur ordre, le matériel, les séries, les répétitions et le repos.
+- Matériel et résistance enregistrés série par série. Mémoire des charges et graphiques séparés par matériel. Ajout ponctuel de séries sans modification du programme.
+- Début, fin, durée et heure de validation des séries. Notes par exercice en complément de la note générale.
+- Exports TXT, CSV et JSON par période avec options de commentaires et d’horodatage.
+- 28 animations locales selon le mouvement et le matériel. Les mises à jour réutilisent les images inchangées.
+
 ## Mise à jour sur iPhone
 
 1. Avant de remplacer la V7, ouvre Réglages → Exporter JSON depuis l’app installée et conserve le fichier dans Fichiers. Ne désinstalle pas l’app.
