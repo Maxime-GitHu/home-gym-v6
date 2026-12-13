@@ -628,3 +628,26 @@ dialog form > .primary { margin-top: 12px; }
 
 .journal-export { margin-bottom: 15px; }
 #copy-chat-text { margin-top: 5px; }
+.motion-stage{aspect-ratio:6/5}
+.gearline,.extras,.numbers{display:flex;align-items:center;gap:10px;margin:12px 0}
+.gearline select{width:65%;font-size:16px;background:var(--green-light)}
+.gearline small,.numbers label{font-size:13px;color:var(--muted)}
+.extras{align-items:flex-start;margin-bottom:0}
+.extras button,summary{font-size:14px;cursor:pointer;padding:12px 0;font-weight:600;color:var(--moss)}
+.extras details{flex:1;text-align:right}
+.extras textarea{text-align:left}
+fieldset{min-width:0;margin:15px 0;border:1px solid var(--line);border-radius:16px;padding:12px}
+fieldset select,#filter,#demo,.launch{margin-top:12px}
+.numbers label{min-width:0;flex:1}
+.numbers input{font-size:16px;padding:8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 inherit}
+.set-load{white-space:normal;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+#bounds input{margin:8px 0;max-width:100%}
+.session-banner + .launch{margin:-7px 0 24px;width:100%}
+.session-banner + p{margin-bottom:26px}
+pre{font:14px/1.6 system-ui}
+#plan .button{min-height:44px;min-width:44px}
+#plan fieldset .actions{gap:6px}
+#plan fieldset button{padding:9px 13px}
+#plan .numbers input{width:100%;min-width:0}

@@ -27,16 +27,29 @@ const PAGES = {
 };
 const app = document.querySelector('#app');
 const editor = document.querySelector('#editor');
-let data;
+const BACKUP=STORE+'_before_v8';
+let chartGear='',data;
 let storageProblem = '';
 try {
   const stored = localStorage.getItem(STORE);
-  data = stored ? normalizeData(JSON.parse(stored)) : newData();
-} catch {
-  storageProblem = 'Les données locales sont illisibles ou indisponibles. Tu peux restaurer une sauvegarde dans Réglages.';
+  const raw = stored === null ? null : JSON.parse(stored);
+  data = stored === null ? newData() : checkedData(raw);
+  if (stored !== null && raw.version !== 3) {
+    const serialized = JSON.stringify(data);
+    localStorage.setItem(BACKUP, stored);
+    if (localStorage.getItem(BACKUP) !== stored) throw Error('Copie non vérifiée');
+    localStorage.setItem(STORE, serialized);
+  }
+} catch (error) {
+  const cause = error.name === 'QuotaExceededError' ? 'Espace de stockage insuffisant.'
+    : error.name === 'SecurityError' ? 'Accès au stockage refusé.'
+    : error instanceof SyntaxError ? 'JSON local illisible.'
+    : 'Les données ou la copie de sécurité n’ont pas pu être validées.';
+  storageProblem = 'Échec de la migration ou de la lecture. ' + cause +
+    ' Les données originales n’ont pas été remplacées. Enregistrement bloqué. Exporte le JSON original avant toute restauration.';
   data = newData();
 }
-let page = 'workout';
+let page = storageProblem ? 'settings' : 'workout';
 let selection = nextDateWorkout(data);
 let editId = null;
 let workout = makeDraft(data, selection, editId);
@@ -121,8 +134,8 @@ function render({keepPosition = false, focusId = ''} = {}) {
 
 function workoutPage() {
   const count = countDone(workout);
-  const total = totalSets(workout.workout);
-  const exercises = exercisesFor(workout.workout, usesCableCrunch(workout, Boolean(editId)));
+  const total = totalSets(workout);
+  const exercises = activeExercises(workout);
   const next = exercises.find(ex => workout.exercises[ex.id].some(set => !set.done));
   const setWord = count === 1 ? 'série validée' : 'séries validées';
   return `
@@ -146,6 +159,9 @@ function workoutPage() {
         ${next ? `<a class="next-exercise" href="#exercise-${next.id}">${count ? 'Reprendre la séance' : 'Aller au premier exercice'}</a>` : ''}
       </div>
     </section>
+    ${!editId&&!workout.startedAt&&!workout.legacy?'<button class="button primary launch" data-action="begin">Démarrer la séance</button>':''}
+    ${workout.startedAt?`<p class="help-text">Début à ${new Date(workout.startedAt).toLocaleTimeString('fr-FR')}</p>`:''}
+    ${workout.legacy?'<p class="notice">Les choix de matériel concernent les prochaines séries. Les anciennes valeurs restent sans unité confirmée.</p>':''}
     <div class="session-shortcuts">
       ${!editId ? `<button class="button secondary" id="quick-rest" data-action="choose-rest">${icon('clock', 18)} Repos</button>` : ''}
       <a class="button secondary" href="#finish-session">${icon('check', 17)} Fin de séance</a>
@@ -177,26 +193,30 @@ function exerciseCard(ex) {
   return `<article class="card exercise ${done === sets.length ? 'complete' : ''}" id="exercise-${ex.id}">
     <div class="exercise-heading">
       <div class="exercise-name"><span class="exercise-group">${escapeHTML(EXPLAIN[ex.id].focus)}</span><h3>${escapeHTML(ex.name)}</h3>
-        <p>${escapeHTML(ex.gear)} <span>·</span> ${sets.length} × ${escapeHTML(ex.target)}</p></div>
+        <p>${workout.legacy?sets.length+' séries · choix pour la suite':sets.length+' × '+escapeHTML(ex.target)}</p></div>
       <span class="set-count" aria-label="${done} séries validées sur ${sets.length}">${done === sets.length ? icon('check', 15) : ''}${done}/${sets.length}</span>
     </div>
+    <div class="gearline">${gearSelect(ex.id,ex.g,'data-gear="'+ex.id+'"')}<small>Repos ${ex.rest} s</small></div>
+    ${previousLine(ex)}
     <div class="exercise-controls">
-      <button class="load-button ${label ? 'has-load' : ''}" id="load-${ex.id}" data-action="load" data-ex="${ex.id}" aria-label="${(label ? 'Modifier ' : 'Renseigner ') + resistance.toLowerCase()} – ${escapeHTML(ex.name)}${label ? ', ' + escapeHTML(label) : ''}">
-        ${icon(label ? 'edit' : 'plus', 17)} <span>${label ? escapeHTML(label) : (isBand(ex) ? 'Renseigner les bandes' : 'Renseigner la charge')}</span>
+      <button ${ex.g==="p"?"disabled":""} class="load-button ${label ? 'has-load' : ''}" id="load-${ex.id}" data-action="load" data-ex="${ex.id}" aria-label="${(label ? 'Modifier ' : 'Renseigner ') + resistance.toLowerCase()} – ${escapeHTML(ex.name)}${label ? ', ' + escapeHTML(label) : ''}">
+        ${icon(label ? 'edit' : 'plus', 17)} <span>${ex.g==='p'?'Poids du corps':label ? escapeHTML(label) : (isBand(ex) ? 'Renseigner les bandes' : 'Renseigner la charge')}</span>
       </button>
       <button class="technique-button" id="tech-${ex.id}" data-action="technique" data-ex="${ex.id}" aria-label="Technique – ${escapeHTML(ex.name)}">${icon('guide', 17)}<span>Technique</span></button>
     </div>
-    <div class="set-grid" style="--set-count:${sets.length}">
+    <div class="set-grid" style="--set-count:${Math.min(3,sets.length)}">
       ${sets.map((set, index) => setCell(ex, set, index, load)).join('')}
     </div>
+    <div class="extras"><button data-action="extra" data-ex="${ex.id}">＋ Série</button>
+    <details ${workout.comments[ex.id]?'open':''}><summary>Commentaire</summary><textarea aria-label="Note ${ex.name}" rows="2" data-note="${ex.id}">${escapeHTML(workout.comments[ex.id]||'')}</textarea></details></div>
   </article>`;
 }
 
 function setCell(ex, set, index, current) {
   const number = index + 1;
   const reps = set.reps || (set.done ? '—' : defaultReps(ex));
-  const differentLoad = set.done && set.load !== current;
-  const actualLoad = set.load ? displayLoad(ex, set.load) : 'Sans charge notée';
+  const differentLoad = set.done;
+  const actualLoad = set.done ? actual(set) : '';
   return `<div class="set-cell ${set.done ? 'checked' : ''}">
     <div class="set-info"><span>Série ${number}</span>
       <button class="reps-button" id="reps-${ex.id}-${index}" data-action="reps" data-ex="${ex.id}" data-set="${index}" aria-label="Modifier les répétitions de la série ${number}, ${escapeHTML(ex.name)}, ${escapeHTML(reps)}">${escapeHTML(reps)} <small>rép.</small></button>
@@ -218,16 +238,18 @@ function restCard() {
 
 function historyPage() {
   const sessions = sortSessions(data.sessions);
-  const drafts = Object.entries(data.drafts).filter(([key, draft]) => !key.startsWith('edit_') && (countDone(draft) || draft.notes || Object.keys(draft.loads).length || Object.values(draft.exercises).flat().some(set => set.reps)));
+  const drafts = Object.entries(data.drafts).filter(([key, draft]) => !key.startsWith('edit_') && (draft.startedAt || draft.plan || countDone(draft) || draft.notes || Object.keys(draft.loads).length || Object.values(draft.exercises).flat().some(set => set.reps)));
   return `<div class="page-heading"><div><h1>Journal</h1><p class="subtitle">${sessions.length} séance${sessions.length === 1 ? '' : 's'} enregistrée${sessions.length === 1 ? '' : 's'}</p></div></div>
     ${drafts.length ? `<h2>Séances en cours</h2><div class="record-grid">${[...drafts].reverse().map(([, draft]) => `
-      <article class="card record"><p class="record-date">${escapeHTML(formatDate(draft.date))}</p><h3>Séance ${draft.workout}</h3><p>${countDone(draft)} / ${totalSets(draft.workout)} séries</p>
+      <article class="card record"><p class="record-date">${escapeHTML(formatDate(draft.date))}</p><h3>Séance ${draft.workout}</h3><p>${countDone(draft)} / ${totalSets(draft)} séries</p>
         <button class="button secondary" data-action="resume" data-date="${draft.date}" data-workout="${draft.workout}">Reprendre</button></article>`).join('')}</div>` : ''}
-    ${sessions.length ? `<div class="actions journal-export"><button class="button secondary" id="export-chatgpt" data-action="export-chatgpt">Copier pour ChatGPT</button></div>` : ''}
+    ${sessions.length ? `<div class="actions journal-export"><button class="button secondary" id="export-chatgpt" data-action="export-chatgpt">Exporter · ChatGPT</button></div>` : ''}
     <h2>Séances enregistrées</h2>
     ${sessions.length ? `<div class="record-grid">${sessions.map(session => `<article class="card record">
       <p class="record-date">${escapeHTML(formatDate(session.date, {weekday:'short', day:'numeric', month:'long', year:'numeric'}))}</p>
-      <h3>Séance ${session.workout}</h3><p>${countDone(session)} / ${totalSets(session.workout)} séries validées</p>
+      <h3>Séance ${session.workout}</h3><p>${countDone(session)} / ${totalSets(session)} séries validées</p>
+      <p>${session.durationSec!=null?clockText(session.durationSec)+' · ':''}${session.startedAt?new Date(session.startedAt).toLocaleTimeString('fr-FR'):''}</p>
+      <details><summary>Détail des séries</summary><pre>${escapeHTML(journal([session]))}</pre></details>
       ${session.notes ? `<p class="record-note">${escapeHTML(session.notes)}</p>` : ''}
       <div class="actions"><button class="button secondary" data-action="edit-session" data-id="${escapeHTML(session.id)}">Ouvrir</button>
         <button class="button text-danger" data-action="delete-session" data-id="${escapeHTML(session.id)}">Supprimer</button></div></article>`).join('')}</div>`
@@ -253,9 +275,11 @@ function progressPage() {
   const showCableCrunch = data.sessions.some(session => session.exercises.crunch?.some(set => set.done));
   const choices = showCableCrunch ? TRACKED_EXERCISES : EXERCISES;
   if (!choices.some(ex => ex.id === chartId)) chartId = choices[0].id;
-  const ex = choices.find(item => item.id === chartId);
+  const valid=variants[chartId]+'u';
+  if(!valid.includes(chartGear)||!chartGear)chartGear=valid[0];
+  const ex=equip(catalog(chartId),chartGear);
   const points = sortSessions(data.sessions).reverse().flatMap(session => {
-    const sets = (session.exercises[chartId] || []).filter(set => set.done);
+    const sets = (session.exercises[chartId] || []).filter(set => set.done&&set.g===chartGear);
     if (!sets.length) return [];
     const loads = sets.filter(set => numericLoad.test(set.load)).map(set => Number(set.load.replace(',', '.'))).filter(Number.isFinite);
     const bands = [...new Set(sets.map(set => set.load).filter(hasLoad))];
@@ -266,10 +290,10 @@ function progressPage() {
     <section class="card settings-card">
       <label class="field" for="chart-ex">Exercice</label>
       <select id="chart-ex">${choices.map(item => `<option value="${item.id}" ${item.id === chartId ? 'selected' : ''}>${escapeHTML(item.name)}</option>`).join('')}</select>
-      <h2>Répétitions par séance</h2>
+      ${gearSelect(chartId,chartGear,`id="filter"`,true)}<h2>Répétitions par séance</h2>
       ${chart(points.map(point => ({date: point.date, value: point.reps})), 'Total des répétitions validées par séance')}
       ${isBand(ex) ? `<h2>Bandes utilisées</h2><ul class="band-history">${points.filter(point => point.bands.length).slice(-6).reverse().map(point => `<li>${escapeHTML(formatDate(point.date, {day:'numeric', month:'short', year:'numeric'}))}<strong>${escapeHTML(point.bands.join(' · '))}</strong></li>`).join('') || '<li>Aucune bande renseignée pour cet exercice.</li>'}</ul>`
-          : `<h2>Charge maximale <small>${escapeHTML(ex.unit)}</small></h2>${chart(points.flatMap(point => point.load === null ? [] : [{date: point.date, value: point.load}]), 'Charge maximale validée par séance')}`}
+          : !ex.unit?'': `<h2>Charge maximale <small>${escapeHTML(ex.unit)}</small></h2>${chart(points.flatMap(point => point.load === null ? [] : [{date: point.date, value: point.load}]), 'Charge maximale validée par séance')}`}
     </section>`;
 }
 
@@ -293,7 +317,9 @@ function guidePage() {
 }
 
 function settingsPage() {
-  return `<div class="page-heading"><div><h1>Réglages</h1></div></div>
+  return `<div class="page-heading"><div><h1>Réglages</h1><p>Home Gym V8.0.1</p></div></div>
+    <section class="card settings-card"><h2>Programmes</h2><p>Les changements s’appliquent aux futures séances. Les brouillons restent inchangés.</p>
+    <div class="actions">${['A','B'].map(k=>`<button class="button secondary" data-plan="${k}">Modifier ${k}</button>`).join('')}</div></section>
     <section class="card settings-card">
       <h2>Chronomètre de repos</h2>
       <label class="toggle"><input id="auto-rest" type="checkbox" ${data.settings.autoRest ? 'checked' : ''}><span>Lancer après chaque série validée</span></label>
@@ -302,9 +328,9 @@ function settingsPage() {
     </section>
     <section class="card settings-card">
       <h2>Données et sauvegarde</h2>
-      <p>Tes séances, tes brouillons et tes charges restent dans le stockage de cette app sur cet appareil. Pour les transférer vers une nouvelle adresse ou un autre appareil, exporte puis importe un JSON. Les sauvegardes Home Gym V6 sont compatibles.</p>
+      <p>Tes séances, tes brouillons et tes charges restent dans le stockage de cette app sur cet appareil. Pour les transférer vers une nouvelle adresse ou un autre appareil, exporte puis importe un JSON. Les sauvegardes Home Gym V6 et V7 sont compatibles.</p>
       <div class="actions"><button class="button primary" data-action="export-json">${icon('download',17)} Exporter JSON</button>
-        <button class="button secondary" data-action="export-csv">Exporter CSV</button>
+        <button class="button secondary" data-action="export-csv">Exporter CSV</button><button class="button secondary" data-action="original">Copie avant migration</button>
         <button class="button secondary" data-action="import">Importer JSON</button>
         <input hidden type="file" id="import-json" accept=".json,application/json"></div>
     </section>
@@ -339,13 +365,15 @@ editor.addEventListener('close', () => {
 
 function openLoad(ex, trigger, pendingIndex) {
   const current = exerciseLoad(data, workout, ex.id, Boolean(editId));
+  const refs=!isBand(ex)?[]:[...new Set([...data.sessions,workout].flatMap(x=>Object.values(x.exercises).flat().filter(s=>s.g==='b'&&s.load).map(s=>s.load)))];
   const band = isBand(ex);
   openEditor(band ? 'Bandes utilisées' : 'Charge utilisée', `
-    <p class="dialog-context">${escapeHTML(ex.name)}</p>
+    <p class="dialog-context">${escapeHTML(ex.name)} · ${ex.gear}</p>
     <form id="load-form">
       <label class="field" for="edit-load">${band ? 'Couleur ou combinaison' : escapeHTML(ex.unit)}</label>
-      <input autofocus id="edit-load" value="${escapeHTML(current)}" inputmode="${band ? 'text' : 'decimal'}" maxlength="60" placeholder="${band ? 'P. ex. rouge + noire' : 'P. ex. 12,5'}" autocomplete="off" required>
-      <p class="help-text">${editId ? 'Appliquée aux prochaines séries cochées de cette séance.' : 'Mémorisée pour cet exercice dans les séances A et B. Les séries déjà validées gardent leur charge.'}</p>
+      ${band?`<datalist id="bands">${refs.map(v=>`<option value="${escapeHTML(v)}"></option>`).join('')}</datalist>`:''}
+      <input autofocus ${band?'list="bands"':''} id="edit-load" value="${escapeHTML(current)}" inputmode="${band ? 'text' : 'decimal'}" maxlength="60" placeholder="${band ? 'P. ex. rouge + noire' : 'P. ex. 12,5'}" autocomplete="off" required>
+      <p class="help-text">${editId ? 'Appliquée aux prochaines séries cochées de cette séance.' : 'Mémorisée après validation pour ce matériel dans les séances A et B. Les séries déjà validées gardent leur charge.'}</p>
       <p class="form-error" id="load-error" role="alert" hidden></p>
       <div class="actions">
         <button class="button primary" type="submit">${pendingIndex === undefined ? 'Mémoriser' : 'Mémoriser et valider'}</button>
@@ -373,7 +401,7 @@ function applyLoad(ex, load, pendingIndex, trigger) {
   if (!load) skipped[ex.id] = 'yes';
   else delete skipped[ex.id];
   const next = {...workout, loads: {...workout.loads, [ex.id]: load}, skipped};
-  const loads = editId || !load ? data.loads : {...data.loads, [ex.id]: load};
+  const loads=data.loads;
   if (pendingIndex !== undefined) {
     if (!applySet(ex, pendingIndex, next, loads, trigger)) return;
   } else {
@@ -388,6 +416,8 @@ function openReps(ex, index, trigger) {
   const saved = workout.exercises[ex.id][index];
   openEditor('Répétitions', `<p class="dialog-context">${escapeHTML(ex.name)} · Série ${index + 1}</p>
     <form id="reps-form">
+      ${saved.done?`${gearSelect(ex.id,saved.g,'id="correctGear"',saved.g==='u')}
+      <label for="correctLoad" class="field" id="correctLabel">${unit(saved.g)}</label><input id="correctLoad" maxlength="60" value="${escapeHTML(saved.load)}" ${saved.g==='p'?'hidden':''}>`:''}
       <label class="field" for="edit-reps">${ex.target.includes('/') ? 'Répétitions ' + escapeHTML(ex.target.split('/')[1].trim() === 'jambe' ? 'par jambe' : 'par côté') : 'Nombre de répétitions'}</label>
       <div class="stepper">
         <button type="button" class="button secondary" data-step="-1" aria-label="Retirer une répétition">${icon('minus')}</button>
@@ -397,12 +427,19 @@ function openReps(ex, index, trigger) {
       <button class="button primary" type="submit">Enregistrer</button>
     </form>`, trigger);
   const input = editor.querySelector('#edit-reps');
+  const g=editor.querySelector('#correctGear'),l=editor.querySelector('#correctLoad');
+  if(g)g.onchange=()=>{l.value=g.value===saved.g?saved.load:'';l.hidden=g.value==='p';editor.querySelector('#correctLabel').textContent=unit(g.value)};
   editor.querySelectorAll('[data-step]').forEach(button => button.onclick = () => {
     input.value = Math.min(999, Math.max(0, Number(input.value) + Number(button.dataset.step)));
   });
   editor.querySelector('#reps-form').onsubmit = event => {
     event.preventDefault();
-    const next = withSet(workout, ex, index, {...saved, reps: String(Number(input.value))});
+    const load=g&&l.value.trim()&&g.value!=='u'?parseLoad(equip(ex,g.value),l.value):l?.value||'';
+    if(load===null){toast('Charge invalide');l.focus();return}
+    const next = withSet(workout, ex, index, {...saved,...(g?{g:g.value,load}:{}), reps: String(Number(input.value))});
+    if(g&&g.value===ex.g&&saved.g===ex.g&&workout.loads[ex.id]===saved.load&&!next.exercises[ex.id].some(s=>s.g===ex.g&&s.done&&s.at>saved.at)){
+      next.loads={...next.loads,[ex.id]:load};
+    }
     if (!storeWorkout(next)) return;
     render({keepPosition: true, focusId: trigger});
     editor.close();
@@ -414,11 +451,12 @@ const MOTION_COLUMNS = 6;
 const MOTION_CYCLE = 4300;
 
 function technique(ex, trigger) {
-  const guide = EXPLAIN[ex.id];
-  openEditor(escapeHTML(ex.name), `<p class="dialog-context">${escapeHTML(ex.gear)}</p>
+  const guide = instructions(ex);
+  openEditor(escapeHTML(ex.name), `<p class="dialog-context">Démonstration · ${escapeHTML(ex.gear)}</p>
+    ${gearSelect(ex.id,ex.g,'id="demo"')}
     <figure class="movement">
       <div class="motion-stage">
-        <img src="exercises/${ex.id}-motion.webp" alt="" width="3072" height="1344" decoding="async" aria-hidden="true">
+        <img src="exercises/${ex.id==="crunch"?"bandcrunch":ex.id}-${ex.g}.webp" alt="" width="2880" height="1600" decoding="async" aria-hidden="true">
         <p class="motion-unavailable" hidden>Démonstration indisponible</p>
       </div>
       <figcaption class="motion-controls">
@@ -433,6 +471,7 @@ function technique(ex, trigger) {
         </div>
       </figcaption>
     </figure>
+    <p class="help-text">Rouge · muscles ciblés. Orange · muscles secondaires, lorsqu’ils sont indiqués.</p>
     <h3>Mise en place</h3><p>${escapeHTML(guide.setup)}</p>
     <h3>Mouvement</h3><ol class="technique-steps">${guide.steps.map(step => `<li>${escapeHTML(step)}</li>`).join('')}</ol>
     <p class="notice"><strong>À éviter</strong> ${escapeHTML(guide.avoid)}</p>
@@ -440,6 +479,7 @@ function technique(ex, trigger) {
     ${guide.source ? `<a class="technique-source" href="${escapeHTML(guide.source)}" target="_blank" rel="noopener noreferrer">Voir les photos de référence Bodylastics</a>` : ''}
   `, trigger, 'wide-dialog');
   stopMotion = connectMotion();
+  editor.querySelector('#demo').onchange=e=>{stopMotion();technique(equip(ex,e.target.value),trigger)};
 }
 
 function phasePosition(phase) {
@@ -527,7 +567,14 @@ function connectMotion() {
   if (img.complete && !img.naturalWidth) loadError();
   else if (!preference.matches) setPlaying(true);
   preference.addEventListener('change', onPreference);
+  let resume=false;
+  const observer=new IntersectionObserver(([entry])=>{
+    if(!entry.isIntersecting&&playing){resume=true;setPlaying(false)}
+    else if(entry.isIntersecting&&resume){resume=false;if(!preference.matches)setPlaying(true)}
+  });
+  observer.observe(figure);
   return () => {
+    observer.disconnect();
     cancelAnimationFrame(handle);
     preference.removeEventListener('change', onPreference);
     img.removeEventListener('error', loadError);
@@ -544,11 +591,14 @@ function applySet(ex, index, draft, loads, trigger) {
   const previous = draft.exercises[ex.id][index];
   const done = !previous.done;
   const set = done ? {
+    ...previous,g:ex.g,exerciseId:ex.id,number:index+1,side:side(ex.id).trim()||null,
+    ...(!editId&&!previous.at?{at:new Date().toISOString()}:{}),
     done: true, load: exerciseLoad(data, draft, ex.id, Boolean(editId)),
     reps: previous.reps || defaultReps(ex)
   } : {...previous, done: false, load: ''};
-  const timer = done && !editId && data.settings.autoRest ? timerFor(data.settings.rest) : data.timer;
+  const timer = done && !editId && data.settings.autoRest ? timerFor(ex.rest) : data.timer;
   const updated = withSet(draft, ex, index, set);
+  if(done&&!editId&&!updated.startedAt&&!draft.legacy)updated.startedAt=set.at;
   if (done) updated.loads = {...updated.loads, [ex.id]: set.load};
   if (!storeWorkout(updated, loads, timer)) return false;
   render({keepPosition:true, focusId:trigger});
@@ -556,7 +606,7 @@ function applySet(ex, index, draft, loads, trigger) {
 }
 
 function toggleSet(ex, index, trigger) {
-  if (!workout.exercises[ex.id][index].done && !exerciseLoad(data, workout, ex.id, Boolean(editId)) && !workout.skipped[ex.id]) {
+  if (ex.g!=="p"&&!workout.exercises[ex.id][index].done && !exerciseLoad(data, workout, ex.id, Boolean(editId)) && !workout.skipped[ex.id]) {
     openLoad(ex, trigger, index);
     return;
   }
@@ -581,6 +631,10 @@ function saveSession() {
     ...workout, id: existing?.id || (globalThis.crypto?.randomUUID?.() ?? 'session-' + Date.now() + '-' + Math.random().toString(36).slice(2)),
     created: existing?.created || new Date().toISOString()
   };
+  if(!editId){
+    saved.endedAt=saved.created;
+    if(saved.startedAt)saved.durationSec=Math.max(0,Math.round((Date.parse(saved.endedAt)-Date.parse(saved.startedAt))/1000));
+  }
   const drafts = {...data.drafts};
   delete drafts[draftKey(selection, editId)];
   const sessions = existing ? data.sessions.map(session => session.id === editId ? saved : session) : [...data.sessions, saved];
@@ -693,77 +747,115 @@ function csvCell(value) {
   return '"' + field.replace(/"/g, '""') + '"';
 }
 
-function chatExport(sessions, days, now = new Date()) {
-  const cutoff = new Date(now);
-  if (days) cutoff.setDate(cutoff.getDate() - days + 1);
-  const date = localDate(now);
-  const selected = sortSessions(sessions).reverse().filter(session =>
-    !days || (session.date <= date && session.date >= localDate(cutoff))
-  );
-  const blocks = selected.flatMap(session => {
-    const exercises = Object.entries(session.exercises).flatMap(([id, sets]) => {
-      const ex = TRACKED_EXERCISES.find(item => item.id === id);
-      const values = sets.filter(set => set.done).map(set => {
-        const reps = set.reps !== '' ? set.reps + ' rép.' : 'répétitions non notées';
-        const unilateral = ex?.target.includes('/') ? ' / ' + ex.target.split('/')[1].trim() : '';
-        return reps + unilateral + ' @ ' + (set.load !== '' ? (ex ? displayLoad(ex, set.load) : set.load) : 'charge non notée');
-      });
-      return values.length ? ['- ' + (ex?.name || id) + ' : ' + values.join(' ; ')] : [];
-    });
-    return exercises.length ? [[session.date + ' — Séance ' + session.workout, ...exercises].join('\n')] : [];
-  });
-  const period = days ? 'Du ' + localDate(cutoff) + ' au ' + date : 'Tout l’historique';
-  const heading = 'Journal Home Gym — ' + period + '\nAnalyse ma progression par exercice et les tendances observables. Signale les données manquantes.';
-  return {count: blocks.length, text: blocks.length ? [heading, ...blocks].join('\n\n') : ''};
+function gearSelect(id,g,attr,unknown=false){
+ return `<select aria-label="Matériel · ${catalog(id).name}" ${attr}>${[...(variants[id]+(unknown?'u':''))].map(k=>`<option value="${k}" ${k===g?'selected':''}>${GEAR[k]}</option>`).join('')}</select>`;
 }
-
-function openChatExport(trigger) {
-  openEditor('Copier pour ChatGPT', `
-    <p class="dialog-context">Copie tes séries validées, puis colle le texte dans ChatGPT.</p>
-    <label class="field" for="chat-period">Période</label>
-    <select id="chat-period">
-      <option value="28">4 dernières semaines</option>
-      <option value="84">12 dernières semaines</option>
-      <option value="0">Tout l’historique</option>
-    </select>
-    <label class="field" for="chat-text">Texte à copier</label>
-    <textarea id="chat-text" rows="7" readonly></textarea>
-    <p class="help-text" id="chat-export-status" role="status"></p>
-    <button type="button" class="button primary" id="copy-chat-text">Copier le texte</button>
-  `, trigger);
-  const period = editor.querySelector('#chat-period');
-  const area = editor.querySelector('#chat-text');
-  const status = editor.querySelector('#chat-export-status');
-  const copy = editor.querySelector('#copy-chat-text');
-  function update() {
-    const report = chatExport(data.sessions, Number(period.value));
-    area.value = report.text;
-    status.textContent = report.count ? report.count + (report.count === 1 ? ' séance' : ' séances') : 'Aucune séance validée sur cette période.';
-    copy.disabled = !report.count;
-  }
-  period.onchange = update;
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(area.value);
-      status.textContent = 'Texte copié. Tu peux le coller dans ChatGPT.';
-    } catch {
-      area.focus();
-      area.select();
-      status.textContent = 'Texte sélectionné. Utilise le menu Copier de ton appareil.';
-    }
+function unit(g){return {m:'kg',d:'kg/haltère',p:'Sans charge',b:'Couleur ou référence',u:'Valeur historique'}[g]}
+function actual(s){
+ return GEAR[s.g]+(s.g==='p'?'':s.load?' · '+s.load+('md'.includes(s.g)?' '+unit(s.g):''):' · non renseigné');
+}
+function previousLine(ex){
+ const last=sortSessions(data.sessions).filter(x=>x.id!==editId).map(x=>x.exercises[ex.id]?.filter(s=>s.done&&s.g===ex.g)).find(x=>x?.length);
+ return last?`<p class="help-text">Dernière séance · ${escapeHTML(last.map(s=>(s.reps||'—')+' rép.'+(s.load?' à '+displayLoad(ex,s.load):'')).join(' / '))}</p>`:'';
+}
+function editPlan(key){
+ const list=data.programs[key].map(x=>({...x}));
+ function draw(){
+  const top=editor.scrollTop;
+  const more=EXERCISES.filter(x=>!list.some(y=>y.id===x.id));
+  openEditor('Programme '+key,`<form id="plan"><small>Repos en secondes. 0 reprend le réglage général.</small>
+   ${list.map((x,i)=>`<fieldset data-row="${i}"><strong>${i+1}. ${catalog(x.id).name}</strong>
+    ${gearSelect(x.id,x.g,'name="g"')}
+    <div class="numbers">${[['sets','Séries',30],['reps','Rép.',999],['rest','Repos',900]].map(([k,title,max])=>`<label>${title}<input type="number" required inputmode="numeric" name="${k}" min="${k==='rest'?0:1}" max="${max}" value="${x[k]}"></label>`).join('')}</div>
+    <div class="actions">${['↑','↓','Retirer'].map((a,j)=>`<button class="button secondary" type="button" data-move="${j}" ${[!i,i===list.length-1,list.length===1][j]?'disabled':''}>${a}</button>`).join('')}</div>
+   </fieldset>`).join('')}
+   ${more.length?`<select aria-label="Ajouter un exercice" id="append"><option value="">＋ Ajouter un exercice</option>${more.map(x=>`<option value="${x.id}">${x.name}</option>`).join('')}</select>`:''}
+   <button class="button primary launch">Enregistrer le programme</button></form>`,'','wide-dialog');
+  editor.scrollTop=top;
+  const form=editor.querySelector('form');
+  form.oninput=e=>{
+   const row=e.target.closest('fieldset');
+   if(row)list[row.dataset.row][e.target.name]=e.target.name==='g'?e.target.value:e.target.valueAsNumber;
   };
-  update();
+  form.onclick=e=>{
+   const b=e.target.closest('[data-move]');if(!b)return;
+   const i=+b.closest('fieldset').dataset.row,j=+b.dataset.move;
+   const [item]=list.splice(i,1);
+   if(j!==2)list.splice(i+(j?1:-1),0,item);
+   draw();
+  };
+  form.onchange=e=>{if(e.target.id==='append'&&e.target.value){list.push(planItem(catalog(e.target.value)));draw();editor.scrollTop=editor.scrollHeight}};
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(commit({...data,programs:{...data.programs,[key]:validatePlan(list)}})){
+    workout=makeDraft(data,selection,editId);editor.close();toast('Programme '+key+' enregistré.');
+   }
+  };
+ }
+ draw();
 }
-
-function exportCsv() {
-  const rows = [['Date','Séance','Exercice','Série','Charge / bande','Répétitions','Validée','Notes']];
-  for (const session of sortSessions(data.sessions)) {
-    for (const [id, sets] of Object.entries(session.exercises)) {
-      const name = TRACKED_EXERCISES.find(ex => ex.id === id)?.name || id;
-      sets.forEach((set, index) => rows.push([session.date, session.workout, name, index + 1, set.load, set.reps, set.done ? 'Oui' : 'Non', session.notes]));
-    }
+function journal(sessions){
+ const lines=['Journal Home Gym · heures ISO en UTC'];
+ for(const x of sessions){
+  lines.push('',x.date+' — Séance '+x.workout);
+  if(x.startedAt)lines.push('Début '+x.startedAt);
+  if(x.endedAt)lines.push('Fin '+x.endedAt);
+  if(x.durationSec!=null)lines.push('Durée '+clockText(x.durationSec));
+  for(const [id,sets] of Object.entries(x.exercises)){
+   if(!sets.some(s=>s.done)&&!x.comments?.[id])continue;
+   lines.push(catalog(id)?.name||id);
+   sets.forEach((s,i)=>{if(s.done)lines.push(`${i+1}. ${s.reps||'—'} rép.${side(id)} | ${actual(s)}${s.at?' | '+s.at:''}`)});
+   if(x.comments?.[id])lines.push('Note · '+x.comments[id]);
   }
-  download('home-gym-journal-' + localDate() + '.csv', '\ufeff' + rows.map(row => row.map(csvCell).join(';')).join('\r\n'), 'text/csv');
+  if(x.notes)lines.push('Note générale · '+x.notes);
+ }
+ return lines.join('\n');
+}
+function report(range,notes,times,start,end){
+ let sessions=sortSessions(data.sessions);
+ if(range==='last')sessions=sessions.slice(0,1);
+ else if(range!=='all'){
+  if(range!=='custom'){
+   const d=new Date();end=localDate(d);d.setDate(d.getDate()-Number(range)+1);start=localDate(d);
+  }
+  sessions=sessions.filter(x=>x.date>=start&&x.date<=end);
+ }
+ return JSON.parse(JSON.stringify(sessions,(key,v)=>!notes&&['comments','notes'].includes(key)||!times&&key==='at'?undefined:v));
+}
+function openChatExport(trigger){
+ openEditor('Exporter le journal',`<select id="range" aria-label="Période"><option value="last">Dernière séance</option>${[7,14,30].map(n=>`<option value="${n}">${n} derniers jours</option>`).join('')}<option value="all">Historique complet</option><option value="custom">Période personnalisée</option></select>
+ <div id="bounds" hidden>Du <input type="date" value="${sortSessions(data.sessions).at(-1)?.date||localDate()}"> au <input type="date" value="${localDate()}"></div>
+ <label class="toggle"><input type="checkbox" checked>Commentaires</label>
+ <label class="toggle"><input type="checkbox" checked>Horodatages des séries</label>
+ <textarea readonly rows="8" aria-label="Aperçu"></textarea>
+ <div class="actions">${['Copier','TXT','JSON','CSV'].map(k=>`<button class="button ${k==='Copier'?'primary':'secondary'}" data-file="${k}">${k}</button>`).join('')}</div>`,trigger,'wide-dialog');
+ const range=editor.querySelector('#range'),bounds=editor.querySelector('#bounds'),area=editor.querySelector('textarea');
+ const [a,b,n,t]=editor.querySelectorAll('input');
+ let rows;
+ function update(){
+  editor.querySelector('[data-file=Copier]').textContent='Copier';
+  bounds.hidden=range.value!=='custom';
+  rows=report(range.value,n.checked,t.checked,a.value,b.value);
+  area.value=rows.length?journal(rows)+'\n\nSéances du '+rows.at(-1).date+' au '+rows[0].date:'Aucune séance sur cette période.';
+  editor.querySelectorAll('[data-file]').forEach(x=>x.disabled=!rows.length);
+ }
+ for(const x of [range,a,b,n,t])x.onchange=update;
+ update();
+ editor.querySelectorAll('[data-file]').forEach(btn=>btn.onclick=async()=>{
+  switch(btn.dataset.file){
+   case 'Copier':
+    try{await navigator.clipboard.writeText(area.value);btn.textContent='Copié'}catch{area.select();btn.textContent=document.execCommand('copy')?'Copié':'Copie manuelle'}break;
+   case 'TXT':download('journal.txt',area.value,'text/plain');break;
+   case 'JSON':download('journal.json',JSON.stringify({version:3,exercises:Object.fromEntries(TRACKED_EXERCISES.map(x=>[x.id,{name:x.name,side:side(x.id)||null}])),gear:GEAR,units:Object.fromEntries(Object.keys(GEAR).map(g=>[g,unit(g)])),sessions:rows},null,2),'application/json');break;
+   case 'CSV':exportCsv(rows);
+  }
+ });
+}
+function exportCsv(sessions=sortSessions(data.sessions)){
+ const rows=[['Date','Séance','Début','Fin','Durée (s)','ID','Exercice','Série','Matériel','Valeur','Unité','Répétitions','Côté','Validée','Horodatage','Note exercice','Note séance']];
+ for(const x of sessions)for(const [id,sets] of Object.entries(x.exercises))
+  sets.forEach((s,i)=>rows.push([x.date,x.workout,x.startedAt,x.endedAt,x.durationSec,id,catalog(id)?.name||id,i+1,GEAR[s.g],s.load,s.g?unit(s.g):'',s.reps,side(id),s.done?'Oui':'Non',s.at,x.comments?.[id],x.notes]));
+ download('home-gym-journal-'+localDate()+'.csv','\ufeff'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n'),'text/csv');
 }
 
 async function importJson(input) {
@@ -773,13 +865,16 @@ async function importJson(input) {
   let imported;
   try {
     const document = JSON.parse(await file.text());
-    imported = normalizeData(document.data || document);
+    imported = checkedData(document.data || document);
     delete imported.timer;
   } catch {
-    toast('Ce fichier n’est pas une sauvegarde Home Gym compatible.');
+    alert('Échec de l’importation. Fichier illisible, incompatible ou données non conservées. Les données locales restent inchangées.');
     return;
   }
   if (!confirm(`Importer ${imported.sessions.length} séance(s) ? Les données locales actuelles seront remplacées.`)) return;
+  if(storageProblem){
+    try{const raw=localStorage.getItem(STORE);if(raw)localStorage.setItem(BACKUP,raw)}catch{toast('Copie de sécurité impossible.');return}
+  }
   if (!commit(imported, true)) return;
   closeSession('settings');
   toast('Sauvegarde importée.');
@@ -799,7 +894,14 @@ app.addEventListener('click', event => {
     render({focusId: 'content'});
     return;
   }
-  const ex = TRACKED_EXERCISES.find(item => item.id === exId);
+  const ex = page==='guide'?catalog(exId):activeExercises(workout).find(x=>x.id===exId);
+  if(button.dataset.plan)editPlan(button.dataset.plan);
+  if(action==='begin'&&storeWorkout({...workout,startedAt:new Date().toISOString()}))render({keepPosition:true});
+  if(action==='extra'&&storeWorkout(withSet(workout,ex,workout.exercises[ex.id].length,emptySet())))render({keepPosition:true});
+  if(action==='original'){
+    let original;try{original=localStorage.getItem(BACKUP)}catch{toast('Stockage indisponible.');return}
+    if(original)download('home-gym-avant-v8.json',original,'application/json');else toast('Aucune copie avant migration.');
+  }
   if (!action && button.dataset.workout) selectWorkout({...selection, workout: button.dataset.workout});
   if (action === 'load') openLoad(ex, button.id);
   if (action === 'reps') openReps(ex, Number(set), button.id);
@@ -827,8 +929,8 @@ app.addEventListener('click', event => {
   if (action === 'export-csv') exportCsv();
   if (action === 'export-chatgpt') openChatExport(button.id);
   if (action === 'import') document.querySelector('#import-json').click();
-  if (action === 'erase' && confirm('Effacer toutes les données Home Gym de cet appareil ?') && commit(newData(), true)) {
-    closeSession('settings');
+  if (action === 'erase' && confirm('Effacer toutes les données Home Gym, y compris la copie avant migration, de cet appareil ?') && commit(newData(), true)) {
+    localStorage.removeItem(BACKUP);closeSession('settings');
     toast('Données locales effacées.');
   }
 });
@@ -843,6 +945,8 @@ editor.addEventListener('click', event => {
 });
 
 app.addEventListener('input', event => {
+  const key=event.target.dataset.note;
+  if(key&&!storeWorkout({...workout,comments:{...workout.comments,[key]:event.target.value}}))event.target.value=workout.comments[key]||'';
   if (event.target.id === 'session-notes' && !storeWorkout({...workout, notes: event.target.value})) {
     event.target.value = workout.notes;
   }
@@ -850,12 +954,22 @@ app.addEventListener('input', event => {
 
 app.addEventListener('change', event => {
   const {id, value, checked} = event.target;
+  if(id==='filter'){chartGear=value;render({keepPosition:true})}
+  const key=event.target.dataset.gear;
+  if(key){
+    const loads={...workout.loads},skipped={...workout.skipped};
+    delete loads[key];delete skipped[key];
+    const last=workout.exercises[key].filter(x=>x.done&&x.g===value).sort((a,b)=>(b.at||'').localeCompare(a.at||''))[0];
+    if(last)loads[key]=last.load;
+    storeWorkout({...workout,loads,skipped,plan:workout.plan.map(x=>x.id===key?{...x,g:value}:x)});
+    render({keepPosition:true});
+  }
   if (id === 'workout-date') {
     if (isDate(value)) selectWorkout({...selection, date: value});
     else event.target.value = selection.date;
   }
   if (id === 'chart-ex') {
-    chartId = value;
+    chartGear='';chartId = value;
     render({keepPosition:true, focusId:id});
   }
   if (id === 'auto-rest' && !setSettings({autoRest: checked})) event.target.checked = data.settings.autoRest;
@@ -864,9 +978,9 @@ app.addEventListener('change', event => {
 });
 
 window.addEventListener('storage', event => {
-  if (event.key !== STORE) return;
+  if (event.key !== STORE || storageProblem) return;
   try {
-    data = event.newValue ? normalizeData(JSON.parse(event.newValue)) : newData();
+    data = event.newValue !== null ? checkedData(JSON.parse(event.newValue)) : newData();
   } catch { return; }
   if (editId && !data.sessions.some(session => session.id === editId)) {
     editId = null;
@@ -883,5 +997,13 @@ render();
 setInterval(updateTimer, 350);
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(() => {});
+  navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(reg=>{
+    const observe=()=>{const worker=reg.installing;
+      worker?.addEventListener('statechange',()=>{
+        if(worker.state==='redundant')toast('Mise en cache incomplète. Vérifie la connexion et l’espace disponible.');
+        if(worker.state==='installed'&&navigator.serviceWorker.controller)toast('Mise à jour prête. Ferme l’app après ta séance.');
+      });
+    };
+    observe();reg.addEventListener('updatefound',observe);
+  }).catch(()=>toast('Mode hors ligne indisponible.'));
 }

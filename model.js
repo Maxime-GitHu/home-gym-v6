@@ -1,7 +1,7 @@
 'use strict';
 
 const STORE = 'homegym_v6_data_v1';
-const newData = () => ({version: 2, sessions: [], drafts: {}, loads: {}, settings: {week: 1, rest: 90, autoRest: true}});
+const newData = () => ({version: 3, programs: {A:PROGRAM.A.map(planItem),B:PROGRAM.B.map(planItem)}, sessions: [], drafts: {}, loads: {}, settings: {week: 1, rest: 90, autoRest: true}});
 const emptySet = () => ({load: '', reps: '', done: false});
 const isObject = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,10 +42,16 @@ function sessionShape(session) {
     if (!Array.isArray(sets)) throw Error('Séries invalides');
     return [id, sets.map(set => {
       if (!isObject(set)) throw Error('Série invalide');
-      return {load: textField(set.load), reps: textField(set.reps), done: set.done === true};
+      if(set.g && (typeof set.g!=='string'||set.g.length!==1||(!variants[id]?.includes(set.g) && set.g!=='u'))) throw Error('Matériel invalide');
+      if(set.at!=null&&(typeof set.at!=='string'||!Number.isFinite(Date.parse(set.at))))throw Error('Heure invalide');
+      return {...set,...(set.g||set.done?{g:set.g||'u'}:{}),load: textField(set.load), reps: textField(set.reps), done: set.done === true};
     })];
   }));
+  if(session.plan&&validatePlan(session.plan).some(x=>!Object.hasOwn(exercises,x.id)))throw Error('Exercice absent');
+  for(const key of ['startedAt','endedAt','created','id'])if(session[key]!=null&&typeof session[key]!=='string')throw Error('Séance invalide');
   return {
+    ...session,comments:knownLoads(session.comments),
+    plan:session.plan?validatePlan(session.plan):null,
     date: session.date, workout: session.workout, notes: textField(session.notes), exercises,
     loads: knownLoads(session.loads), skipped: knownLoads(session.skipped),
     ...(typeof session.id === 'string' ? {id: session.id} : {}),
@@ -57,7 +63,9 @@ function normalizeData(raw) {
   if (!isObject(raw) || !Array.isArray(raw.sessions) || !isObject(raw.drafts) || !isObject(raw.settings)) {
     throw Error('Sauvegarde invalide');
   }
+  if(raw.version>3)throw Error('Version inconnue');
   const data = newData();
+  if(raw.version===3)data.programs={A:validatePlan(raw.programs.A),B:validatePlan(raw.programs.B)};
   data.sessions = raw.sessions.map((session, index) => {
     const parsed = sessionShape(session);
     return {...parsed, id: parsed.id || 'legacy-' + index, created: parsed.created || parsed.date};
@@ -69,17 +77,6 @@ function normalizeData(raw) {
     return [linked ? 'edit_' + parsed.id : key, parsed];
   }));
   data.loads = knownLoads(raw.loads);
-  const historical = sortSessions(data.sessions);
-  for (const ex of TRACKED_EXERCISES) {
-    if (Object.hasOwn(data.loads, ex.id)) continue;
-    for (const session of historical) {
-      const latest = [...(session.exercises[ex.id] || [])].reverse().find(set => set.done && hasLoad(set.load));
-      if (latest) {
-        data.loads[ex.id] = latest.load;
-        break;
-      }
-    }
-  }
   data.settings = {
     week: raw.settings.week === 2 ? 2 : 1,
     rest: [60,90,120].includes(raw.settings.rest) ? raw.settings.rest : 90,
@@ -110,42 +107,47 @@ function draftKey(selection, editId) {
   return editId ? 'edit_' + editId : selection.date + '_' + selection.workout;
 }
 
-function usesCableCrunch(draft, historical) {
-  if (draft.workout !== 'A' || Object.hasOwn(draft.exercises, 'bandcrunch')) return false;
-  return historical || Object.hasOwn(draft.loads, 'crunch')
-    || Boolean(draft.exercises.crunch?.some(set => set.done || hasLoad(set.load) || set.reps));
-}
 
-function makeDraft(data, selection, editId) {
-  const stored = data.drafts[draftKey(selection, editId)];
-  const source = stored || data.sessions.find(session => session.id === editId);
-  const draft = source ? sessionShape(source) : {...selection, notes: '', exercises: {}, loads: {}, skipped: {}};
-  if (!usesCableCrunch(draft, Boolean(editId))) {
-    delete draft.exercises.crunch;
-    delete draft.loads.crunch;
-    delete draft.skipped.crunch;
-  }
-  for (const ex of exercisesFor(draft.workout, usesCableCrunch(draft, Boolean(editId)))) {
-    const existingSets = draft.exercises[ex.id] || [];
-    if (!Object.hasOwn(draft.loads, ex.id)) {
-      const previous = [...existingSets].reverse().find(set => hasLoad(set.load));
-      if (previous) draft.loads[ex.id] = previous.load;
-    }
-    draft.exercises[ex.id] = Array.from({length: ex.sets}, (_, index) => existingSets[index] || emptySet());
-  }
-  return draft;
+function validatePlan(plan){
+ if(!Array.isArray(plan)||!plan.length||new Set(plan.map(x=>x.id)).size!==plan.length)throw Error('Programme invalide');
+ for(const x of plan){
+  if(!catalog(x.id)||typeof x.g!=="string"||!variants[x.id].includes(x.g)||x.g.length!==1||
+    ![x.sets,x.reps,x.rest].every(Number.isInteger)||x.sets<1||x.sets>30||x.reps<1||x.reps>999||x.rest<0||x.rest>900)throw Error('Paramètres invalides');
+ }
+ return plan;
 }
-
-function exerciseLoad(data, draft, exId, editing) {
-  return draft.loads[exId] ?? (editing ? '' : data.loads[exId] ?? '');
+function makeDraft(data,selection,editId){
+ const source=data.drafts[draftKey(selection,editId)]||data.sessions.find(x=>x.id===editId);
+ if(source){
+  const copy=sessionShape(source);
+  if(!copy.plan){
+   copy.plan=Object.keys(copy.exercises).filter(catalog).map(id=>({...planItem(catalog(id)),sets:Math.min(30,Math.max(1,copy.exercises[id].length))}));
+   copy.legacy=true;
+   copy.legacyLoads=copy.loads;
+   copy.loads={};copy.skipped={};
+  }
+  return copy;
+ }
+ const plan=data.programs[selection.workout].map(x=>({...x}));
+ return {...selection,plan,notes:'',comments:{},loads:{},skipped:{},exercises:Object.fromEntries(plan.map(x=>[x.id,Array.from({length:x.sets},emptySet)]))};
+}
+function activeExercises(draft){
+ return draft.plan.map(x=>({...equip(catalog(x.id),x.g),target:x.reps+side(x.id),rest:x.rest||data.settings.rest}));
+}
+function results(data,id,g){
+ return [...data.sessions,...Object.values(data.drafts).filter(x=>!x.id)].flatMap(x=>(x.exercises[id]||[]).filter(s=>s.done&&s.g===g)).sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+}
+function exerciseLoad(data,draft,id,editing){
+ const g=draft.plan.find(x=>x.id===id).g;
+ return draft.loads[id]??(editing||draft.legacy?'':results(data,id,g).find(s=>s.load)?.load||'');
 }
 
 function countDone(session) {
   return Object.values(session.exercises).flat().filter(set => set.done).length;
 }
 
-function totalSets(workout) {
-  return PROGRAM[workout].reduce((sum, ex) => sum + ex.sets, 0);
+function totalSets(session) {
+  return Object.values(session.exercises).flat().length;
 }
 
 function parseLoad(ex, value) {
@@ -161,4 +163,20 @@ function displayLoad(ex, load) {
   if (!hasLoad(load)) return '—';
   if (isBand(ex)) return load;
   return load + (ex.unit === 'kg' ? ' kg' : ' kg/haltère');
+}
+
+// Vérifie tous les champs d'origine avant de remplacer le stockage V7.
+// La V8 peut ajouter des métadonnées, jamais retirer une valeur historique.
+function checkedData(raw) {
+  const next = normalizeData(raw);
+  if (raw.version !== 2) return next;
+  function preserved(before, after) {
+    if (before === null || typeof before !== 'object') return before === after;
+    if (after === null || typeof after !== 'object') return false;
+    if (Array.isArray(before) !== Array.isArray(after)) return false;
+    if (Array.isArray(before) && before.length !== after.length) return false;
+    return Object.keys(before).every(key => Object.hasOwn(after,key) && preserved(before[key],after[key]));
+  }
+  if (!preserved({...raw,version:3},next)) throw Error('Écart détecté dans les données V7');
+  return next;
 }

@@ -1,43 +1,64 @@
-# Home Gym 7
+# Home Gym V8.0.1
 
-Carnet personnel de musculation A/B pour iPhone. L’archive contient un site statique prêt à héberger, avec les 13 démonstrations animées du programme et les icônes.
+## Mise à jour sur iPhone
 
-## Mise à jour d’une installation existante
+1. Avant de remplacer la V7, ouvre Réglages → Exporter JSON depuis l’app installée et conserve le fichier dans Fichiers. Ne désinstalle pas l’app.
+2. Décompresse le ZIP et publie tout son contenu à la même adresse HTTPS et au même chemin. Garde index.html à la racine avec icons et exercises. Publie sw.js en dernier si les fichiers sont transférés un par un. Le serveur doit servir les .webp comme image/webp et permettre la revalidation de sw.js.
+3. Ouvre l’app en ligne. Termine la séance en cours puis ferme toutes les fenêtres de l’app et les onglets du site. Rouvre en ligne et vérifie « Home Gym V8 » dans Réglages. Contrôle le journal et les brouillons avant de passer en mode avion.
+4. Si l’adresse ou le téléphone change, utilise Réglages → Importer JSON dans la nouvelle installation. L’import remplace les données après confirmation. Le JSON du Journal sert à l’analyse. Seul celui des Réglages constitue une sauvegarde complète.
 
-1. Depuis l’app déjà installée, ouvre **Réglages → Exporter JSON**. Enregistre le fichier dans Fichiers.
-2. Pour mettre à jour une installation existante, remplace les fichiers de l’ancien hébergement par tout le contenu de cette archive, à la même adresse. Inclue les dossiers `icons` et `exercises`. L’app lit la même clé de stockage local et convertit les données à la première saisie. Après publication, ouvre l’app en ligne, puis ferme et rouvre-la si elle affiche encore l’ancienne version.
-3. Si tu changes d’adresse ou d’appareil, installe d’abord la nouvelle app, puis utilise **Réglages → Importer JSON** dans l’app installée. L’import remplace les données du stockage où tu l’effectues.
+## Utilisation
 
-## Installer sur iPhone
+Le programme A comporte 23 séries dont le développé épaules bilatéral avec 90 s de repos. B garde les huit mouvements et 21 séries du code V7. Le tableau demandé indique une machine pour le leg extension mais le fichier program.js V7 indique un élastique. B conserve donc l’élastique. La variante machine utilise la poulie basse et une sangle de cheville. Une validation unilatérale représente le nombre de répétitions par jambe ou par côté, les deux côtés effectués. Les deux semaines du Guide alternent ABA et BAB.
 
-- Héberge le contenu de l’archive à une adresse HTTPS. Pour GitHub Pages, place `index.html` et les autres fichiers à la racine publiée.
-- Dans Safari, ouvre l’adresse, touche **Partager → Sur l’écran d’accueil → Ajouter** et ouvre l’icône Home Gym une première fois avec une connexion.
-- Les séances, les démonstrations et le guide restent utilisables hors ligne après le premier chargement complet. Le chronomètre se recale quand tu reviens dans l’app. Le stockage est propre à cette installation et à cet appareil.
+Réglages → Modifier A ou B permet d’ajouter, retirer, déplacer et configurer les exercices. Un repos de 0 suit le réglage général. Les paramètres sont enregistrés avec le bouton en bas. Chaque brouillon conserve sa liste et ses objectifs. Les changements concernent les futures séances.
 
-## Pendant une séance
+Utilise Démarrer la séance dès le début. Sinon la première validation fixe le début. Enregistrer la séance fixe la fin. Les temps sont des instants ISO 8601 UTC avec suffixe Z. La durée inclut les pauses, y compris si l’app reste fermée. Saisir une séance passée aujourd’hui enregistre les heures de saisie réelles. Il n’y a pas de connexion à Apple Santé.
 
-- **Charge ou bandes**. Renseigne la valeur une fois. Le crayon est à côté de la valeur mémorisée. Un changement s’applique aux prochaines séries cochées. Les séries déjà validées gardent leur poids.
-- **Séries**. Touche la coche pour valider. Les répétitions affichées partent du bas de la fourchette du programme. Touche le nombre pour indiquer tes répétitions réelles, même après validation.
-- **Technique**. Ouvre la démonstration depuis un exercice ou le guide. Tu peux la mettre en pause, parcourir les positions avec le curseur ou passer directement au départ et à la fin de l’effort. Si la réduction des animations est activée sur l’appareil, lance la lecture avec le bouton.
-- **Repos**. Le compteur part par défaut après une série. Tu peux changer la durée ou désactiver le départ automatique dans Réglages.
-- **Journal**. Enregistre la séance quand tu as fini. Si tu quittes l’app entre-temps, elle laisse le brouillon dans le journal. Une modification de charge dans une séance du journal s’applique à cette séance. Pour corriger une série déjà validée, décoche-la, ajuste sa charge au crayon puis recoche-la.
-- **Sauvegarde**. Le JSON transporte l’historique, les brouillons, les charges et les réglages. Le CSV sert à consulter les séries dans un tableur.
+Le sélecteur d’une carte concerne les séries suivantes. Celui de Technique sert à explorer les variantes. Touche les répétitions d’une série cochée pour corriger ses valeurs sans changer son heure. Ouvre une séance du Journal pour modifier aussi les notes. Le bouton + Série est ponctuel.
 
-Dans **Journal → Copier pour ChatGPT**, sélectionne une période et copie les séries validées en texte. Tu peux ensuite les coller dans une conversation. Les notes libres restent dans ton journal.
+La charge proposée vient de la dernière série validée et renseignée pour le même mouvement et le même matériel, y compris dans les brouillons actifs. Les haltères sont en kg par haltère. La V7 contient un champ libre pour les bandes, sans table de caractéristiques. Les références saisies restent libres et les bandes confirmées alimentent des suggestions selon le navigateur. Aucune conversion de bande en kilos. La progression filtre le matériel et distingue les valeurs anciennes inconnues.
 
-## Crunch à l’élastique
+Journal → Exporter · ChatGPT présente le texte, la copie et les fichiers TXT, CSV et JSON. Les périodes utilisent la date locale de séance, bornes incluses. Les options de notes et heures de séries sont actives par défaut. Le texte résume les séries validées. Le JSON et le CSV incluent aussi les lignes non cochées. Dans le JSON, g identifie le matériel selon gear, load la valeur, reps les répétitions, done la validation et at son instant. Les notes peuvent contenir des informations personnelles. Aucun envoi automatique.
 
-Les nouvelles séances A proposent le crunch à genoux face à un ancrage haut, à raison de 3 séries de 12 à 15 répétitions. Les charges à la poulie restent en kg dans les anciennes séances. Si tu avais déjà commencé à noter un crunch à la poulie dans un brouillon, tu peux terminer cette séance avec la même variante. [Référence Bodylastics](https://bodylastics.com/exercises/resistance-bands/abs/kneeling-crunch)
+## Stockage et récupération
 
-## Changements depuis la V6
+La clé localStorage homegym_v6_data_v1, le manifeste, le périmètre et les icônes sont conservés. Au premier chargement d’un ancien format, le texte brut est copié sous homegym_v6_data_v1_before_v8 avant la conversion du schéma 2 vers 3. Réglages → Copie avant migration télécharge cette copie locale. La réinitialisation l’efface aussi. Elle ne protège pas contre l’effacement des données du site par iOS.
 
-| Point observé | Mise à jour |
-| --- | --- |
-| Charge saisie dans chaque série et ancienne charge affichée en référence | Une charge mémorisée par exercice dans A et B. Les séries validées gardent leur valeur dans le journal. |
-| Saisie dispersée pendant les séances, nombreux boutons de repos | Cartes compactes, grandes coches, raccourcis de séance et chronomètre commun. |
-| Illustrations générées parfois incohérentes et schéma générique pour les mollets | Treize mouvements animés avec lecture, pause et positions accessibles à l’arrêt. Les élastiques sont dessinés en orange. Pour le leg curl debout, l’ancrage est bas devant toi, dans l’axe opposé au déplacement du talon. |
-| Une nouvelle séance à la même date pouvait écraser l’ancienne | Chaque enregistrement a son propre identifiant. Les corrections du journal et les brouillons du jour sont distincts. |
-| Les charges vides pouvaient apparaître à 0 kg dans le graphique | Seules les valeurs numériques renseignées entrent dans le graphique. Les combinaisons d’élastiques ont leur propre liste. |
-| Le cache V6 pouvait supprimer les caches d’autres apps sur la même adresse | Le nouveau service worker limite son nettoyage à ses versions et à son périmètre. |
+Le chargeur valide les sauvegardes, conserve les tableaux, identifiants, notes, paramètres, charges et brouillons, et écrit le résultat sans concaténer de séances. Les démarrages suivants relisent le schéma 3. En cas d’échec de lecture ou d’écriture, le stockage original reste exportable via Réglages. Libère de l’espace ou restaure une sauvegarde vérifiée. Ne reviens pas directement à la V7 sur des données V8.
 
-Hevy affiche les valeurs de la séance précédente et permet de les recopier d’un geste. Liftosaur propose une progression automatique configurable. Ici, la charge est reconduite automatiquement et tu décides quand la modifier. [Hevy](https://www.hevyapp.com/features/track-exercises/) · [Liftosaur](https://www.liftosaur.com/features/program-editor)
+La V7 enregistrait la création de la fiche mais pas le début, la fin ni l’heure des séries. Ces instants restent absents. Ses séries sans preuve de matériel portent u, même si la valeur paraît numérique. Les anciennes charges globales sont conservées sans servir de référence automatique. Les choix affichés pour poursuivre un ancien brouillon ne qualifient pas les anciennes séries. L’ancienne clé crunch reste lisible. Les nouvelles séances utilisent bandcrunch pour les deux variantes. Aucun éditeur d’exercices personnalisés ni commentaire par exercice distinct n’a été trouvé en V7.
+
+## Images et mode hors ligne
+
+Les 28 planches WebP originales sont des rendus de volumes 3D articulés créés pour cette version, sans modèle, vidéo, texture ou bibliothèque visuelle tierce. Elles peuvent être utilisées, modifiées et redistribuées avec Home Gym. Les icônes, styles, textes de base et commandes du lecteur proviennent de la V7 fournie et restent soumis aux droits d’origine. Le lien Bodylastics déjà présent est une référence facultative, sans intégration de leurs images.
+
+Chaque couple exercice et matériel dispose de 24 poses, parcourues dans les deux sens en boucle silencieuse. Ce format réutilise la pause et la sélection précise des poses, sans décodeur vidéo à piloter ni moteur 3D sur le téléphone. La préférence de réduction des animations est respectée. Les explications restent accessibles si l’image échoue.
+
+Le service worker installe une version complète en arrière-plan. Les images inchangées sont reprises du cache local par empreinte SHA-256 abrégée, les autres téléchargées. La nouvelle version attend la fermeture des anciens clients. À l’activation, les anciens caches de cette installation sont supprimés sans toucher au journal. Prévoir temporairement de la place pour deux versions. Si l’installation échoue, le cache incomplet est supprimé et le précédent worker reste actif. Lors d’une première installation incomplète le mode hors ligne n’est pas garanti. Vérifier la connexion, les types MIME et l’espace disponible avant de rouvrir l’app. Une seule planche est affichée à la fois.
+
+## Contrôles effectués
+
+Tests automatisés réussis sous Chromium avec Playwright, données de test et serveur local.
+
+- Chargement de la véritable V7, mise à jour en attente, deuxième validation pendant l’attente, fermeture et réouverture en V8. Brouillon de 19 séries, deux validations et note conservés hors ligne. Un cache actif.
+- Migration répétée d’une fiche ancienne à cinq séries de curl, absence de doublon et de matériel inventé, copie brute présente, import V7 et restauration d’une sauvegarde V8.
+- Totaux A et B, déplacement, retrait, ajout, séries, répétitions et repos, série supplémentaire, corrections sans changement d’heure, notes, début explicite ou automatique, fin et durée.
+- Alternance bande et haltères, préremplissages distincts après rechargement, deux bandes successives, poids du corps et filtre haltères du graphique.
+- Dernière séance, 7, 14 et 30 jours avec cas limites, historique complet et plage personnalisée. Copie relue, téléchargements TXT, CSV et JSON, lecture du JSON et exclusion des notes et heures.
+- Affichage mobile simulé à 390 × 844 et contrôle de largeur à 375 × 812. Changement de variante, lecture, pause, erreur d’image simulée et décodage hors ligne de toutes les variantes. Contrôle visuel des poses de départ et de fin.
+
+## Limites et vérifications à faire sur iPhone
+
+Les personnages sont des mannequins 3D stylisés. Leur anatomie, les prises et la mécanique des appareils sont simplifiées. Il ne s’agit pas de captures de mouvement ni de gestes validés par un professionnel. Priorités de perfectionnement pour les deux matériels lorsqu’ils existent :
+
+- Tirage vertical, rowing et développé poitrine — trajectoires des coudes, guidage des poignées et géométrie des poulies.
+- Crunch à genoux et squat — articulation du rachis, bassin et profondeur.
+- Développé épaules, élévations, triceps et curl — poignets, doigts et mouvement des omoplates.
+- Leg curl, leg extension, kickback, mollets et Pallof — contacts avec les appuis, sangles et stabilité du tronc.
+
+Sur un iPhone physique, vérifier Safari et la PWA installée, le confort tactile, la fluidité et la batterie, le réveil après verrouillage, les téléchargements dans Fichiers, la copie, les limites de stockage et la réouverture en mode avion. Les tests ne couvrent pas les données personnelles réelles, un quota Safari saturé ni une validation biomécanique indépendante.
+
+## Contrôle de migration V8.0.1
+
+La migration automatique et l’import manuel vérifient la conservation des champs du schéma 2 avant toute écriture. Seul le numéro de schéma change et des métadonnées peuvent être ajoutées. Pour le stockage existant, la copie locale est relue et comparée avant remplacement. Si un contrôle échoue, l’application ouvre les réglages avec une alerte et bloque les enregistrements courants. Exporte alors le JSON original et conserve-le. Une restauration ou un effacement volontaire avec confirmation reste possible. Si une importation échoue, le stockage existant est conservé.

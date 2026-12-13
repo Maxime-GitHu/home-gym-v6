@@ -49,16 +49,42 @@ const EXPLAIN = {
   calves:{setup:'Debout sur sol plat, haltères le long du corps. Si tu as besoin d’un appui, libère une main.',steps:['Monte lentement sur la pointe des pieds.','Marque un court arrêt en haut.','Redescends en contrôlant sans rebond.'],avoid:'Rebondir, rouler sur les chevilles ou perdre l’équilibre.',focus:'Mollets'}
 };
   
-const EXERCISES = [...new Map(Object.values(PROGRAM).flat().map(ex => [ex.id, ex])).values()];
-
-const CABLE_CRUNCH = {
-  id: 'crunch', name: 'Crunch à la poulie haute', gear: 'Home gym · corde',
-  muscles: 'Grand droit de l’abdomen · obliques secondaires', sets: 3, target: '12–15', unit: 'kg'
-};
-const TRACKED_EXERCISES = [...EXERCISES, CABLE_CRUNCH];
-
-function exercisesFor(workout, cableCrunch = false) {
-  return cableCrunch && workout === 'A'
-    ? PROGRAM.A.map(ex => ex.id === 'bandcrunch' ? CABLE_CRUNCH : ex)
-    : PROGRAM[workout];
+const GEAR={m:'Machine',d:'Haltères',b:'Élastique',p:'Poids du corps',u:'Matériel inconnu'};
+const variants={chest:'m',pulldown:'mb',squat:'dp',press:'bd',row:'bm',lateral:'bd',curl:'bdm',bandcrunch:'bm',legcurl:'bm',legext:'bm',triceps:'mb',kickback:'bm',pallof:'bm',calves:'dp',crunch:'m'};
+const side=id=>['legcurl','legext','kickback'].includes(id)?' / jambe':id==='pallof'?' / côté':'';
+EXPLAIN.press={focus:'Épaules',setup:'Debout, pieds largeur des épaules sur la bande. Mains à hauteur des épaules, coudes légèrement en avant.',steps:['Pousse les deux mains verticalement au-dessus de la tête.','Laisse les omoplates accompagner le mouvement, dos neutre.','Redescends lentement à hauteur des épaules.'],avoid:'Cambrer le dos ou prendre de l’élan.'};
+PROGRAM.A.splice(3,0,{id:'press',name:'Développé épaules',muscles:'Deltoïdes antérieurs et latéraux · triceps',sets:3});
+[PROGRAM.A[5],PROGRAM.A[6]]=[PROGRAM.A[6],PROGRAM.A[5]];
+PROGRAM.A[6].sets=3;
+function equip(ex,g){
+ return {...ex,g,gear:GEAR[g],unit:({m:'kg',d:'kg / haltère',b:'bande(s)',p:'',u:''})[g]};
+}
+for(const list of Object.values(PROGRAM)) for(const ex of list){
+ Object.assign(ex,equip(ex,variants[ex.id][0]));
+ ex.name=({squat:'Squat',bandcrunch:'Crunch à genoux'})[ex.id]||ex.name;
+ ex.target=(ex.id==='calves'?'15':'12')+side(ex.id);
+}
+const EXERCISES=[...new Map(Object.values(PROGRAM).flat().map(x=>[x.id,x])).values()];
+const TRACKED_EXERCISES=[...EXERCISES,equip({id:'crunch',name:'Crunch à la poulie haute',muscles:'Abdominaux',sets:3,target:'12'},'m')];
+const catalog=id=>TRACKED_EXERCISES.find(x=>x.id===id);
+const planItem=x=>({id:x.id,g:x.g,sets:x.sets,reps:parseInt(x.target),rest:x.id==='press'?90:0});
+function instructions({id,g}){
+ const base=EXPLAIN[id];
+ if(id==='bandcrunch'&&g==='m')return EXPLAIN.crunch;
+ if(g==='m'&&['legcurl','kickback','pallof','row'].includes(id)){
+   const cable=s=>s.replace(/un élastique/gi,'une poulie').replace(/l’élastique/g,'le câble').replace(/Élastique fixé/g,'Câble fixé').replace(/Élastique/g,'Poulie');
+   return {...base,setup:cable(base.setup),steps:base.steps.map(cable),avoid:cable(base.avoid)};
+ }
+ const setup=({
+ 'triceps-b':'Face à un ancrage haut, tiens les deux extrémités de la bande, coudes près du corps.',
+ 'curl-m':'Face à la poulie basse, saisis les deux poignées en supination. Garde les coudes près du buste.',
+ 'pulldown-b':'Assieds-toi sur un siège stable face à une bande ancrée en hauteur. Prends une poignée dans chaque main, bras levés.',
+ 'curl-b':'Pieds sur la bande, une extrémité dans chaque main, paumes vers l’avant. Garde les coudes près du corps.',
+ 'lateral-b':'Place la bande sous les pieds, une poignée dans chaque main, coudes souples.',
+ 'press-d':'Debout, un haltère à chaque épaule, coudes légèrement en avant.',
+ 'squat-p':'Debout, pieds largeur des épaules, bras libres.',
+ 'calves-p':'Debout sans charge, près d’un appui stable.',
+ 'legext-m':'Assis face à la poulie basse située derrière le siège, attache la sangle à une cheville.'
+ })[id+'-'+g];
+ return {...base,setup:setup||base.setup,steps:id==='curl'?['Monte les deux mains simultanément en fléchissant les coudes.',...base.steps.slice(1)]:base.steps};
 }
