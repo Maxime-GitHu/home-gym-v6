@@ -1,7 +1,7 @@
 'use strict';
 const scope=encodeURIComponent(self.registration.scope);
 const prefix='home-gym-app-';
-const cacheName=prefix+'8-45a4dee1a61d-'+scope;
+const cacheName=prefix+'8-a0cd58ab68ca-'+scope;
 const assets={
   "exercises/bandcrunch-b.webp": "9b5df54948133614",
   "exercises/bandcrunch-m.webp": "3084c01f09ec3f5f",

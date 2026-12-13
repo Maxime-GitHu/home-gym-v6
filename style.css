@@ -651,3 +651,14 @@ pre{font:14px/1.6 system-ui}
 #plan fieldset .actions{gap:6px}
 #plan fieldset button{padding:9px 13px}
 #plan .numbers input{width:100%;min-width:0}
+.gearline{justify-content:space-between;font-size:14px;color:var(--moss)}
+.pref,.reviewRow{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;text-align:left}
+.pref select{width:48%;min-width:0;font-size:16px}
+.reviewRow small{flex-shrink:0;color:var(--muted)}
+.fix{display:grid;grid-template-columns:1.15fr 1fr;gap:6px;margin:12px 0}
+.fix small{grid-column:1/-1;color:var(--muted);overflow-wrap:anywhere}
+.fix input,.fix select{min-width:0;width:100%;font-size:16px}
+#review details>*{margin-bottom:10px}
+#review fieldset{margin-inline:0}
+#review .actions,#defaults .launch{position:sticky;bottom:0;background:var(--surface);padding:10px 0}
+#defaults .launch{background:var(--forest)}

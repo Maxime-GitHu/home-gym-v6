@@ -1,7 +1,7 @@
 'use strict';
 
 const STORE = 'homegym_v6_data_v1';
-const newData = () => ({version: 3, programs: {A:PROGRAM.A.map(planItem),B:PROGRAM.B.map(planItem)}, sessions: [], drafts: {}, loads: {}, settings: {week: 1, rest: 90, autoRest: true}});
+const newData = () => ({version: 3, gearRevision:1, programs: {A:PROGRAM.A.map(planItem),B:PROGRAM.B.map(planItem)}, sessions: [], drafts: {}, loads: {}, settings: {week: 1, rest: 90, autoRest: true}});
 const emptySet = () => ({load: '', reps: '', done: false});
 const isObject = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,6 +43,7 @@ function sessionShape(session) {
     return [id, sets.map(set => {
       if (!isObject(set)) throw Error('Série invalide');
       if(set.g && (typeof set.g!=='string'||set.g.length!==1||(!variants[id]?.includes(set.g) && set.g!=='u'))) throw Error('Matériel invalide');
+      if(set.review&&(!isObject(set.review)||!catalog(id)||typeof set.review.g!=='string'||set.review.g.length!==1||!(variants[id]+'u').includes(set.review.g)||typeof set.review.load!=='string'))throw Error('Correction invalide');
       if(set.at!=null&&(typeof set.at!=='string'||!Number.isFinite(Date.parse(set.at))))throw Error('Heure invalide');
       return {...set,...(set.g||set.done?{g:set.g||'u'}:{}),load: textField(set.load), reps: textField(set.reps), done: set.done === true};
     })];
@@ -76,6 +77,14 @@ function normalizeData(raw) {
     const linked = parsed.id && data.sessions.some(saved => saved.id === parsed.id);
     return [linked ? 'edit_' + parsed.id : key, parsed];
   }));
+  if(raw.version===3&&!raw.gearRevision){
+    data.programs.B=data.programs.B.map(x=>x.id==='legext'?{...x,g:'m'}:x);
+  }
+  data.defaults={};
+  for(const ex of EXERCISES){
+    const g=raw.defaults?.[ex.id];
+    if(typeof g==='string'&&g.length===1&&variants[ex.id].includes(g))data.defaults[ex.id]=g;
+  }
   data.loads = knownLoads(raw.loads);
   data.settings = {
     week: raw.settings.week === 2 ? 2 : 1,
@@ -135,7 +144,7 @@ function activeExercises(draft){
  return draft.plan.map(x=>({...equip(catalog(x.id),x.g),target:x.reps+side(x.id),rest:x.rest||data.settings.rest}));
 }
 function results(data,id,g){
- return [...data.sessions,...Object.values(data.drafts).filter(x=>!x.id)].flatMap(x=>(x.exercises[id]||[]).filter(s=>s.done&&s.g===g)).sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+ return [...Object.values(data.drafts).filter(x=>!x.id),...sortSessions(data.sessions)].flatMap(x=>[...(x.exercises[id]||[])].reverse().map(s=>interpreted(id,s,x)).filter(s=>s.done&&s.g===g)).sort((a,b)=>(b.at||'').localeCompare(a.at||''));
 }
 function exerciseLoad(data,draft,id,editing){
  const g=draft.plan.find(x=>x.id===id).g;
@@ -179,4 +188,37 @@ function checkedData(raw) {
   }
   if (!preserved({...raw,version:3},next)) throw Error('Écart détecté dans les données V7');
   return next;
+}
+
+// Lecture des anciennes valeurs. Les déductions ne remplacent jamais les champs sauvegardés.
+// Exceptions confirmées pour les séances V7 concernées, sans importer leur contenu.
+const confirmedBands=new Set([1521691260, 710771676, 1321748748, 1724603949]);
+function sessionKey(id){
+ let k=2166136261;
+ for(const c of id||'')k=Math.imul(k^c.charCodeAt(0),16777619);
+ return k>>>0;
+}
+function interpreted(id,set,session){
+ if(!set.done||set.g!=='u')return set;
+ const original=set.load;
+ const entry=(g,load,source)=>({...set,g,load,source,original});
+ if(set.review)return entry(set.review.g,set.review.load,'confirmé');
+ const raw=original.trim();
+ if((id==='lateral'||id==='curl')&&raw==='8'&&confirmedBands.has(sessionKey(session.id)))
+   return entry('b',id==='curl'?'Mauve':'Rouge','confirmé');
+ if(id==='lateral'&&raw==='8'&&sessionKey(session.id)===1748507091){
+   const index=session.exercises[id].indexOf(set);
+   if(index===0)return entry('d','8','confirmé');
+   if(index===1)return entry('b','11 kg nominal','confirmé');
+ }
+ if(id==='curl'&&sessionKey(session.id)===1748507091&&numericLoad.test(raw))return entry('d',raw,'estimé V7');
+ const machine=raw.match(/^(\d+(?:[.,]\d+)?)\s*(?:kg\s*)?machine$/i);
+ if(machine&&variants[id]?.includes('m'))return entry('m',machine[1],'mention explicite');
+ if(/^(?:noire?|bleue?|jaune|rouge|mauve|verte?|violette?|orange|rose|grise?|blanche?)$/i.test(raw)&&variants[id]?.includes('b'))return entry('b',raw,'couleur');
+ const oldGear={chest:'m',pulldown:'m',triceps:'m',crunch:'m',squat:'d',calves:'d'};
+ if(oldGear[id]&&numericLoad.test(raw))return entry(oldGear[id],raw,'estimé V7');
+ return entry('u',original,'à vérifier');
+}
+function interpretedSession(session){
+ return {...session,exercises:Object.fromEntries(Object.entries(session.exercises).map(([id,sets])=>[id,sets.map(s=>interpreted(id,s,session))]))};
 }

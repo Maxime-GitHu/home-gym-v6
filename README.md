@@ -1,4 +1,12 @@
-# Home Gym V8.0.1
+# Home Gym V8.1
+
+## Nouveautés de la V8.1
+
+Dans Réglages → Matériel par exercice, choisis le matériel des prochaines séances A et B. Les réglages propres à chaque programme restent modifiables. Un brouillon garde le matériel prévu au démarrage. La séance affiche le matériel et permet de saisir la résistance.
+
+Progression ouvre le matériel utilisé le plus récemment et ne propose que les matériels avec des séries validées. Les séances V7 réapparaissent aussi après la V8.0.1, sans réimport. Les mentions de machine et les couleurs sont lues directement. Les matériels déduits des anciennes valeurs numériques portent la mention « estimé V7 ». Les exceptions confirmées pour les anciennes séances concernées de curl et d’élévations sont appliquées par empreinte de séance. Les valeurs d’origine sont conservées. Cette version est personnalisée pour ce journal.
+
+Réglages → Historique V7 permet de corriger les séries individuellement ou en groupe. Annuler les corrections rétablit la lecture initiale. Les suggestions de résistance utilisent aussi les anciennes séries interprétées. Les exports du Journal incluent le matériel interprété. Le JSON des Réglages conserve les valeurs brutes et corrections. Les poids nominaux des bandes ne sont pas additionnés aux kilos des machines.
 
 ## Changements de la V8 à la V8.0.1
 
@@ -19,18 +27,18 @@
 
 1. Avant de remplacer la V7, ouvre Réglages → Exporter JSON depuis l’app installée et conserve le fichier dans Fichiers. Ne désinstalle pas l’app.
 2. Décompresse le ZIP et publie tout son contenu à la même adresse HTTPS et au même chemin. Garde index.html à la racine avec icons et exercises. Publie sw.js en dernier si les fichiers sont transférés un par un. Le serveur doit servir les .webp comme image/webp et permettre la revalidation de sw.js.
-3. Ouvre l’app en ligne. Termine la séance en cours puis ferme toutes les fenêtres de l’app et les onglets du site. Rouvre en ligne et vérifie « Home Gym V8 » dans Réglages. Contrôle le journal et les brouillons avant de passer en mode avion.
+3. Ouvre l’app en ligne. Termine la séance en cours puis ferme toutes les fenêtres de l’app et les onglets du site. Rouvre en ligne et vérifie « Home Gym V8.1 » dans Réglages. Contrôle le journal et les brouillons avant de passer en mode avion.
 4. Si l’adresse ou le téléphone change, utilise Réglages → Importer JSON dans la nouvelle installation. L’import remplace les données après confirmation. Le JSON du Journal sert à l’analyse. Seul celui des Réglages constitue une sauvegarde complète.
 
 ## Utilisation
 
-Le programme A comporte 23 séries dont le développé épaules bilatéral avec 90 s de repos. B garde les huit mouvements et 21 séries du code V7. Le tableau demandé indique une machine pour le leg extension mais le fichier program.js V7 indique un élastique. B conserve donc l’élastique. La variante machine utilise la poulie basse et une sangle de cheville. Une validation unilatérale représente le nombre de répétitions par jambe ou par côté, les deux côtés effectués. Les deux semaines du Guide alternent ABA et BAB.
+Le programme A comporte 23 séries dont le développé épaules bilatéral avec 90 s de repos. B garde les huit mouvements et 21 séries du code V7. Le tableau demandé indique une machine pour le leg extension mais le fichier program.js V7 indique un élastique. La V8.1 utilise désormais la machine par défaut, y compris à la première ouverture après la V8.0.1. La variante machine utilise la poulie basse et une sangle de cheville. Une validation unilatérale représente le nombre de répétitions par jambe ou par côté, les deux côtés effectués. Les deux semaines du Guide alternent ABA et BAB.
 
 Réglages → Modifier A ou B permet d’ajouter, retirer, déplacer et configurer les exercices. Un repos de 0 suit le réglage général. Les paramètres sont enregistrés avec le bouton en bas. Chaque brouillon conserve sa liste et ses objectifs. Les changements concernent les futures séances.
 
 Utilise Démarrer la séance dès le début. Sinon la première validation fixe le début. Enregistrer la séance fixe la fin. Les temps sont des instants ISO 8601 UTC avec suffixe Z. La durée inclut les pauses, y compris si l’app reste fermée. Saisir une séance passée aujourd’hui enregistre les heures de saisie réelles. Il n’y a pas de connexion à Apple Santé.
 
-Le sélecteur d’une carte concerne les séries suivantes. Celui de Technique sert à explorer les variantes. Touche les répétitions d’une série cochée pour corriger ses valeurs sans changer son heure. Ouvre une séance du Journal pour modifier aussi les notes. Le bouton + Série est ponctuel.
+Le Guide permet d’explorer les variantes. Touche les répétitions d’une série cochée pour corriger ses valeurs sans changer son heure. Ouvre une séance du Journal pour modifier aussi les notes. Le bouton + Série est ponctuel.
 
 La charge proposée vient de la dernière série validée et renseignée pour le même mouvement et le même matériel, y compris dans les brouillons actifs. Les haltères sont en kg par haltère. La V7 contient un champ libre pour les bandes, sans table de caractéristiques. Les références saisies restent libres et les bandes confirmées alimentent des suggestions selon le navigateur. Aucune conversion de bande en kilos. La progression filtre le matériel et distingue les valeurs anciennes inconnues.
 

@@ -49,8 +49,8 @@ const EXPLAIN = {
   calves:{setup:'Debout sur sol plat, haltères le long du corps. Si tu as besoin d’un appui, libère une main.',steps:['Monte lentement sur la pointe des pieds.','Marque un court arrêt en haut.','Redescends en contrôlant sans rebond.'],avoid:'Rebondir, rouler sur les chevilles ou perdre l’équilibre.',focus:'Mollets'}
 };
   
-const GEAR={m:'Machine',d:'Haltères',b:'Élastique',p:'Poids du corps',u:'Matériel inconnu'};
-const variants={chest:'m',pulldown:'mb',squat:'dp',press:'bd',row:'bm',lateral:'bd',curl:'bdm',bandcrunch:'bm',legcurl:'bm',legext:'bm',triceps:'mb',kickback:'bm',pallof:'bm',calves:'dp',crunch:'m'};
+const GEAR={m:'Machine',d:'Haltères',b:'Élastique',p:'Poids du corps',u:'À vérifier'};
+const variants={chest:'m',pulldown:'mb',squat:'dp',press:'bd',row:'bm',lateral:'bd',curl:'bdm',bandcrunch:'bm',legcurl:'bm',legext:'mb',triceps:'mb',kickback:'bm',pallof:'bm',calves:'dp',crunch:'m'};
 const side=id=>['legcurl','legext','kickback'].includes(id)?' / jambe':id==='pallof'?' / côté':'';
 EXPLAIN.press={focus:'Épaules',setup:'Debout, pieds largeur des épaules sur la bande. Mains à hauteur des épaules, coudes légèrement en avant.',steps:['Pousse les deux mains verticalement au-dessus de la tête.','Laisse les omoplates accompagner le mouvement, dos neutre.','Redescends lentement à hauteur des épaules.'],avoid:'Cambrer le dos ou prendre de l’élan.'};
 PROGRAM.A.splice(3,0,{id:'press',name:'Développé épaules',muscles:'Deltoïdes antérieurs et latéraux · triceps',sets:3});
