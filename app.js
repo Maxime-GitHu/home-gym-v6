@@ -319,7 +319,7 @@ function guidePage() {
 }
 
 function settingsPage() {
-  return `<div class="page-heading"><div><h1>Réglages</h1><p>Home Gym V8.1</p></div></div>
+  return `<div class="page-heading"><div><h1>Réglages</h1><p>Home Gym V8.2</p></div></div>
     ${materialSettings()}<section class="card settings-card"><h2>Programmes</h2><p>Les changements s’appliquent aux futures séances. Les brouillons restent inchangés.</p>
     <div class="actions">${['A','B'].map(k=>`<button class="button secondary" data-plan="${k}">Modifier ${k}</button>`).join('')}</div></section>
     <section class="card settings-card">
@@ -448,31 +448,114 @@ function openReps(ex, index, trigger) {
   };
 }
 
-const MOTION_FRAMES = 24;
-const MOTION_COLUMNS = 6;
-const MOTION_CYCLE = 4300;
+const motionTips={
+ calves:['Soulève les talons, avant-pieds au sol.','Stabilise les chevilles en haut.','Repose les talons sans rebond.'],
+ chest:['Pousse les poignées devant toi.','Garde les épaules basses.','Reviens en gardant le dos au dossier.'],
+ pulldown:['Tire les coudes vers les côtes.','Garde la poitrine ouverte.','Laisse remonter les bras sans élan.'],
+ press:['Pousse les deux mains vers le haut.','Garde le dos neutre.','Reviens à hauteur des épaules.'],
+ curl:['Fléchis les deux coudes ensemble.','Garde les coudes près du corps.','Redescends les mains lentement.'],
+ squat:['Recule les hanches et plie les genoux.','Garde les pieds à plat.','Pousse dans le sol pour remonter.'],
+ lateral:['Écarte les bras, coudes souples.','Arrête-toi à hauteur des épaules.','Redescends sans laisser tomber les bras.'],
+ row:['Tire les coudes vers l’arrière.','Rapproche les omoplates.','Tends les bras, buste stable.'],
+ triceps:['Tends les bras vers le bas.','Garde les coudes au corps.','Replie les coudes lentement.'],
+ bandcrunch:['Rapproche les côtes du bassin.','Garde les mains près du front.','Déroule le buste en contrôlant la tension.'],
+ legext:['Tends la jambe devant toi.','Évite de verrouiller le genou.','Replie la jambe lentement.'],
+ legcurl:['Ramène le talon vers la fesse.','Garde la cuisse stable.','Redescends sans relâcher la tension.'],
+ kickback:['Pousse la jambe en arrière.','Garde le bassin fixe, sans cambrer.','Reviens lentement vers le sol.'],
+ pallof:['Éloigne les mains du sternum.','Résiste à la rotation du buste.','Ramène les mains vers la poitrine.']
+};
+function playerMarkup(id,g){
+ return `<figure class="movement">
+  <div class="motion-stage">
+   <video muted loop playsinline disablepictureinpicture preload="auto" aria-label="Démonstration 3D · ${GEAR[g]}" src="exercises/${id}-${g}.mp4"></video>
+   <p class="motion-unavailable" hidden>Vidéo indisponible. Retrouve les étapes ci-dessous.</p>
+  </div>
+  <div class="motion-cue"><strong></strong><span></span></div>
+  <figcaption class="motion-controls">
+   <button type="button" class="motion-play icon-button" aria-label="Lire">${icon('play')}</button>
+   <div class="motion-timeline">
+    <input id="motion-position" aria-label="Position dans le mouvement" type="range" min="0" max="1000" value="0">
+    <div class="motion-positions">
+     <button type="button" data-position="0">Départ</button>
+     <button type="button" data-position="1">Fin du geste</button>
+    </div>
+   </div>
+   <button class="speed" type="button" aria-label="Ralenti" aria-pressed="false">× 1</button>
+  </figcaption>
+  <button type="button" class="hints">Masquer les consignes</button>
+ </figure>`;
+}
+function connectMotion(id){
+ const box=editor.querySelector('.movement'),video=box.querySelector('video');
+ const play=box.querySelector('.motion-play'),slider=box.querySelector('input');
+ const cue=box.querySelector('.motion-cue'),speed=box.querySelector('.speed'),hints=box.querySelector('.hints');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const original=id==='calves'&&video.getAttribute('src').endsWith('-d.mp4');
+ const peak=original?1.7:56/30,back=original?2.5:78/30;
+ let visible=false,wanted=!reduced.matches,closed=false,frame=0,last=-1,failed=false;
+ video.muted=true;
+ function paint(){
+  const time=video.currentTime;
+  const phase=time<peak?0:time<back?1:2;
+  if(phase!==last){
+   cue.querySelector('strong').textContent=(id==='squat'?['Descente','Maintien','Montée']:id==='calves'?['Montée','Maintien','Descente']:['Action','Maintien','Retour'])[phase];
+   cue.querySelector('span').textContent=motionTips[id][phase];
+   last=phase;
+  }
+  slider.value=Math.round(1000*time/(video.duration||128/30));
+  slider.setAttribute('aria-valuetext',cue.querySelector("span").textContent);
+ }
+ function tick(){
+  paint();
+  if(!closed&&!video.paused)frame=requestAnimationFrame(tick);
+ }
+ function state(){
+  cancelAnimationFrame(frame);
+  play.innerHTML=icon(video.paused?'play':'pause');
+  play.setAttribute('aria-label',video.paused?'Lire':'Pause');
+  tick();
+ }
+ function sync(){
+  if(!visible||!wanted||document.hidden||closed||failed){video.pause();return}
+  video.play().catch(err=>{if(err.name!=='AbortError'&&!closed){wanted=false;state()}});
+ }
+ function seek(time){
+  wanted=false;video.pause();video.currentTime=time;paint();
+ }
+ function fallback(){
+  if(closed)return;
+  failed=true;video.pause();video.hidden=true;
+  cue.hidden=speed.hidden=hints.hidden=box.querySelector('.motion-controls').hidden=true;
+  box.querySelector('.motion-unavailable').hidden=false;
+ }
+ play.onclick=()=>{wanted=video.paused;visible=true;sync()};
+ slider.oninput=()=>seek(slider.value/1000*(video.duration||128/30));
+ box.querySelectorAll('[data-position]').forEach(btn=>btn.onclick=()=>seek(+btn.dataset.position?peak+.12:0));
+ speed.onclick=()=>{
+  const slow=video.playbackRate===1;
+  video.playbackRate=slow ? 0.5 : 1;
+  speed.textContent=slow?'× 0,5':'× 1';speed.setAttribute('aria-pressed',String(slow));
+ };
+ hints.onclick=()=>{cue.hidden=!cue.hidden;hints.textContent=cue.hidden?'Afficher les consignes':'Masquer les consignes'};
+ const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()});
+ function onReduce(){if(reduced.matches){wanted=false;sync()}}
+ video.onplay=video.onpause=state;video.onseeked=paint;video.onerror=fallback;
+ observer.observe(video);document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',onReduce);
+ paint();if(video.error)fallback();
+ return ()=>{
+  closed=true;observer.disconnect();cancelAnimationFrame(frame);
+  document.removeEventListener('visibilitychange',sync);reduced.removeEventListener('change',onReduce);
+  video.onplay=video.onpause=video.onerror=video.onseeked=null;
+  video.pause();video.removeAttribute('src');video.load();
+ };
+}
 
 function technique(ex, trigger) {
+  const id=ex.id==='crunch'?'bandcrunch':ex.id;
   const guide = instructions(ex);
   openEditor(escapeHTML(ex.name), `<p class="dialog-context">Démonstration · ${escapeHTML(ex.gear)}</p>
     ${page==='guide'?gearSelect(ex.id,ex.g,'id="demo"'):''}
-    <figure class="movement">
-      <div class="motion-stage">
-        <img src="exercises/${ex.id==="crunch"?"bandcrunch":ex.id}-${ex.g}.webp" alt="" width="2880" height="1600" decoding="async" aria-hidden="true">
-        <p class="motion-unavailable" hidden>Démonstration indisponible</p>
-      </div>
-      <figcaption class="motion-controls">
-        <button type="button" class="motion-play icon-button" aria-label="Lire la démonstration">${icon('play')}</button>
-        <div class="motion-timeline">
-          <label class="visually-hidden" for="motion-position">Position dans le mouvement</label>
-          <input id="motion-position" type="range" min="0" max="${MOTION_FRAMES - 1}" value="0">
-          <div class="motion-positions">
-            <button type="button" data-motion-frame="0">Départ</button>
-            <button type="button" data-motion-frame="${MOTION_FRAMES - 1}">Fin de l’effort</button>
-          </div>
-        </div>
-      </figcaption>
-    </figure>
+    ${playerMarkup(id,ex.g)}
     <p class="help-text">Rouge · muscles ciblés. Orange · muscles secondaires, lorsqu’ils sont indiqués.</p>
     <h3>Mise en place</h3><p>${escapeHTML(guide.setup)}</p>
     <h3>Mouvement</h3><ol class="technique-steps">${guide.steps.map(step => `<li>${escapeHTML(step)}</li>`).join('')}</ol>
@@ -480,107 +563,8 @@ function technique(ex, trigger) {
     <p class="help-text">${escapeHTML(ex.muscles)}</p>
     ${guide.source ? `<a class="technique-source" href="${escapeHTML(guide.source)}" target="_blank" rel="noopener noreferrer">Voir les photos de référence Bodylastics</a>` : ''}
   `, trigger, 'wide-dialog');
-  stopMotion = connectMotion();
+  stopMotion = connectMotion(id);
   if(page==='guide')editor.querySelector('#demo').onchange=e=>{stopMotion();technique(equip(ex,e.target.value),trigger)};
-}
-
-function phasePosition(phase) {
-  if (phase < 0.11) return 0;
-  if (phase < 0.46) return smoothStep((phase - 0.11) / 0.35);
-  if (phase < 0.59) return 1;
-  return 1 - smoothStep((phase - 0.59) / 0.41);
-}
-
-function smoothStep(value) {
-  return value * value * (3 - 2 * value);
-}
-
-function connectMotion() {
-  const figure = editor.querySelector('.movement');
-  const img = figure.querySelector('img');
-  const slider = figure.querySelector('input');
-  const play = figure.querySelector('.motion-play');
-  const positions = figure.querySelectorAll('[data-motion-frame]');
-  const preference = matchMedia('(prefers-reduced-motion: reduce)');
-  let handle = null;
-  let playing = false;
-  let origin;
-  let phase = 0;
-  let frame = -1;
-
-  function show(next) {
-    if (frame === next) return;
-    frame = next;
-    const column = next % MOTION_COLUMNS;
-    const row = Math.floor(next / MOTION_COLUMNS);
-    img.style.transform = `translate3d(-${column * 100 / MOTION_COLUMNS}%, -${row * 100 / (MOTION_FRAMES / MOTION_COLUMNS)}%, 0)`;
-    slider.value = next;
-    const words = next === 0 ? 'Départ' : next === MOTION_FRAMES - 1 ? 'Fin de l’effort' : Math.round(next / (MOTION_FRAMES - 1) * 100) + ' %';
-    slider.setAttribute('aria-valuetext', words);
-  }
-
-  function tick(time) {
-    origin ??= time;
-    phase = ((time - origin) % MOTION_CYCLE) / MOTION_CYCLE;
-    show(Math.round(phasePosition(phase) * (MOTION_FRAMES - 1)));
-    handle = requestAnimationFrame(tick);
-  }
-
-  function setPlaying(next) {
-    playing = next;
-    cancelAnimationFrame(handle);
-    handle = null;
-    play.setAttribute('aria-label', next ? 'Mettre la démonstration en pause' : 'Lire la démonstration');
-    play.innerHTML = icon(next ? 'pause' : 'play');
-    if (next) {
-      origin = performance.now() - phase * MOTION_CYCLE;
-      handle = requestAnimationFrame(tick);
-    }
-  }
-
-  function loadError() {
-    setPlaying(false);
-    img.hidden = true;
-    figure.querySelector('.motion-unavailable').hidden = false;
-    figure.querySelector('.motion-controls').hidden = true;
-  }
-
-  function onPreference(event) {
-    if (event.matches) setPlaying(false);
-  }
-
-  function seek(next) {
-    setPlaying(false);
-    // Invert the easing curve so playback resumes at the selected frame.
-    const fraction = next / (MOTION_FRAMES - 1);
-    const linear = 0.5 - Math.sin(Math.asin(1 - 2 * fraction) / 3);
-    phase = next === 0 ? 0 : 0.11 + 0.35 * linear;
-    show(next);
-  }
-
-  play.onclick = () => setPlaying(!playing);
-  slider.onfocus = () => { if (playing) setPlaying(false); };
-  slider.oninput = () => seek(Number(slider.value));
-  for (const position of positions) {
-    position.onclick = () => seek(Number(position.dataset.motionFrame));
-  }
-  show(0);
-  img.addEventListener('error', loadError, {once: true});
-  if (img.complete && !img.naturalWidth) loadError();
-  else if (!preference.matches) setPlaying(true);
-  preference.addEventListener('change', onPreference);
-  let resume=false;
-  const observer=new IntersectionObserver(([entry])=>{
-    if(!entry.isIntersecting&&playing){resume=true;setPlaying(false)}
-    else if(entry.isIntersecting&&resume){resume=false;if(!preference.matches)setPlaying(true)}
-  });
-  observer.observe(figure);
-  return () => {
-    observer.disconnect();
-    cancelAnimationFrame(handle);
-    preference.removeEventListener('change', onPreference);
-    img.removeEventListener('error', loadError);
-  };
 }
 
 function withSet(draft, ex, index, value) {

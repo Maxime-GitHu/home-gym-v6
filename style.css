@@ -543,24 +543,6 @@ dialog form > .primary { margin-top: 12px; }
   border-radius: 16px;
   background: #21352c;
 }
-.motion-stage {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 512 / 336;
-}
-.motion-stage img {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: block;
-  width: 600%;
-  max-width: none;
-  height: 400%;
-  border-radius: 0;
-  background: transparent;
-  user-select: none;
-  pointer-events: none;
-}
 .motion-unavailable {
   display: grid;
   min-height: 100%;
@@ -628,7 +610,7 @@ dialog form > .primary { margin-top: 12px; }
 
 .journal-export { margin-bottom: 15px; }
 #copy-chat-text { margin-top: 5px; }
-.motion-stage{aspect-ratio:6/5}
+
 .gearline,.extras,.numbers{display:flex;align-items:center;gap:10px;margin:12px 0}
 .gearline select{width:65%;font-size:16px;background:var(--green-light)}
 .gearline small,.numbers label{font-size:13px;color:var(--muted)}
@@ -662,3 +644,14 @@ pre{font:14px/1.6 system-ui}
 #review fieldset{margin-inline:0}
 #review .actions,#defaults .launch{position:sticky;bottom:0;background:var(--surface);padding:10px 0}
 #defaults .launch{background:var(--forest)}
+.motion-stage video{display:block;width:100%;height:auto;aspect-ratio:800/624;object-fit:contain;background:#eef0ef}
+.motion-stage .motion-unavailable{min-height:145px;text-align:center;padding:20px}
+.movement .motion-cue{display:grid;grid-template-columns:5.1em 1fr;align-items:center;text-align:left;gap:6px;min-height:64px;padding:8px 13px;color:white;font-size:14px;line-height:1.35}
+.motion-cue strong{color:var(--accent)}
+.movement .speed,.movement .hints{font-weight:600;min-height:44px;color:white;font-size:14px}
+.movement .speed{background:#405b47;min-width:51px;border-radius:12px}
+.movement .speed[aria-pressed=true]{color:var(--accent-ink);background:var(--accent)}
+.movement .hints{background:#21352c;width:100%;border-top:1px solid #405b47}
+.movement .motion-controls{gap:8px}
+.motion-timeline input[type=range]{min-height:32px}
+@media(max-width:370px){.motion-positions button{font-size:12px}.movement .motion-controls{padding:5px}}

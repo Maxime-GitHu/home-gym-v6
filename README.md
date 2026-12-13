@@ -1,4 +1,14 @@
-# Home Gym V8.1
+# Home Gym V8.2
+
+## Nouveautés de la V8.2
+
+Les 28 variantes du catalogue passent à la vidéo 3D. Dans une séance, touche Technique pour voir le geste avec le matériel configuré. Dans le Guide, choisis une variante pour la comparer sans modifier le programme.
+
+- La vue d’ensemble et le second angle sont synchronisés dans un seul MP4. Les élévations latérales utilisent une vue large pour garder les mains dans le cadre.
+- Le bouton × 1 bascule entre vitesse normale et ralenti × 0,5. Départ et Fin du geste mettent la vidéo en pause sur une position. Fais glisser le curseur pour examiner une autre position.
+- Les indications suivent les trois phases du geste. Masquer les consignes libère de la place sous la vidéo.
+- La lecture s’arrête quand la démonstration quitte l’écran. Si Réduire les animations est activé, lance-la manuellement.
+- Les réglages de matériel, les corrections V7 et le format des sauvegardes de la V8.1 sont inchangés. Aucun réimport nécessaire.
 
 ## Nouveautés de la V8.1
 
@@ -26,8 +36,8 @@ Réglages → Historique V7 permet de corriger les séries individuellement ou e
 ## Mise à jour sur iPhone
 
 1. Avant de remplacer la V7, ouvre Réglages → Exporter JSON depuis l’app installée et conserve le fichier dans Fichiers. Ne désinstalle pas l’app.
-2. Décompresse le ZIP et publie tout son contenu à la même adresse HTTPS et au même chemin. Garde index.html à la racine avec icons et exercises. Publie sw.js en dernier si les fichiers sont transférés un par un. Le serveur doit servir les .webp comme image/webp et permettre la revalidation de sw.js.
-3. Ouvre l’app en ligne. Termine la séance en cours puis ferme toutes les fenêtres de l’app et les onglets du site. Rouvre en ligne et vérifie « Home Gym V8.1 » dans Réglages. Contrôle le journal et les brouillons avant de passer en mode avion.
+2. Décompresse le ZIP et publie tout son contenu à la même adresse HTTPS et au même chemin. Garde index.html à la racine avec icons et exercises. Publie sw.js en dernier si les fichiers sont transférés un par un. Le serveur doit servir les .mp4 comme video/mp4 et permettre la revalidation de sw.js.
+3. Ouvre l’app en ligne. Termine la séance en cours puis ferme toutes les fenêtres de l’app et les onglets du site. Rouvre en ligne et vérifie « Home Gym V8.2 » dans Réglages. Contrôle le journal et les brouillons avant de passer en mode avion.
 4. Si l’adresse ou le téléphone change, utilise Réglages → Importer JSON dans la nouvelle installation. L’import remplace les données après confirmation. Le JSON du Journal sert à l’analyse. Seul celui des Réglages constitue une sauvegarde complète.
 
 ## Utilisation
@@ -54,22 +64,20 @@ La V7 enregistrait la création de la fiche mais pas le début, la fin ni l’he
 
 ## Images et mode hors ligne
 
-Les 28 planches WebP originales sont des rendus de volumes 3D articulés créés pour cette version, sans modèle, vidéo, texture ou bibliothèque visuelle tierce. Elles peuvent être utilisées, modifiées et redistribuées avec Home Gym. Les icônes, styles, textes de base et commandes du lecteur proviennent de la V7 fournie et restent soumis aux droits d’origine. Le lien Bodylastics déjà présent est une référence facultative, sans intégration de leurs images.
+Les vidéos H.264 sans piste audio sont rendues localement à 30 images/s. Le modèle humain est dérivé de la base MakeHuman et des morphologies caucasian-male-young et universal-male-young-maxmuscle-averageweight, publiées sous CC0 1.0 par les contributeurs de MakeHuman. La géométrie des équipements, les poses, la coloration musculaire et le rendu sont réalisés pour Home Gym. Les vidéos peuvent être copiées, modifiées et redistribuées avec l’application.
 
-Chaque couple exercice et matériel dispose de 24 poses, parcourues dans les deux sens en boucle silencieuse. Ce format réutilise la pause et la sélection précise des poses, sans décodeur vidéo à piloter ni moteur 3D sur le téléphone. La préférence de réduction des animations est respectée. Les explications restent accessibles si l’image échoue.
+- Modèle et morphologies sur https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data
+- Licence sur https://creativecommons.org/publicdomain/zero/1.0/
 
-Le service worker installe une version complète en arrière-plan. Les images inchangées sont reprises du cache local par empreinte SHA-256 abrégée, les autres téléchargées. La nouvelle version attend la fermeture des anciens clients. À l’activation, les anciens caches de cette installation sont supprimés sans toucher au journal. Prévoir temporairement de la place pour deux versions. Si l’installation échoue, le cache incomplet est supprimé et le précédent worker reste actif. Lors d’une première installation incomplète le mode hors ligne n’est pas garanti. Vérifier la connexion, les types MIME et l’espace disponible avant de rouvrir l’app. Une seule planche est affichée à la fois.
+Les icônes, styles et textes de base viennent du projet V7 fourni et restent soumis aux droits d’origine. Le lien Bodylastics est une référence facultative. Aucune image externe n’est chargée pour jouer les vidéos.
 
-## Contrôles effectués
+Le service worker installe les MP4 en arrière-plan et vérifie leur empreinte SHA-256 abrégée. Il réutilise les vidéos inchangées lors des mises à jour suivantes. Il répond aux requêtes de lecture partielle du navigateur depuis le cache. Une seule vidéo est ouverte dans le lecteur à la fois. Après installation, ferme tous les clients de l’ancienne version pour activer la nouvelle. Les anciens caches de l’application sont alors supprimés, indépendamment du journal.
 
-Tests automatisés réussis sous Chromium avec Playwright, données de test et serveur local.
+Lors du premier passage depuis la V8.1, le téléphone a besoin de suffisamment de place pour les deux versions. Si un fichier manque ou que le stockage est saturé, le cache incomplet est supprimé et le précédent service worker reste actif. Vérifie que le dossier exercises contient les 28 MP4 et rouvre l’application en ligne. Les étapes écrites restent disponibles en cas d’erreur de lecture.
 
-- Chargement de la véritable V7, mise à jour en attente, deuxième validation pendant l’attente, fermeture et réouverture en V8. Brouillon de 19 séries, deux validations et note conservés hors ligne. Un cache actif.
-- Migration répétée d’une fiche ancienne à cinq séries de curl, absence de doublon et de matériel inventé, copie brute présente, import V7 et restauration d’une sauvegarde V8.
-- Totaux A et B, déplacement, retrait, ajout, séries, répétitions et repos, série supplémentaire, corrections sans changement d’heure, notes, début explicite ou automatique, fin et durée.
-- Alternance bande et haltères, préremplissages distincts après rechargement, deux bandes successives, poids du corps et filtre haltères du graphique.
-- Dernière séance, 7, 14 et 30 jours avec cas limites, historique complet et plage personnalisée. Copie relue, téléchargements TXT, CSV et JSON, lecture du JSON et exclusion des notes et heures.
-- Affichage mobile simulé à 390 × 844 et contrôle de largeur à 375 × 812. Changement de variante, lecture, pause, erreur d’image simulée et décodage hors ligne de toutes les variantes. Contrôle visuel des poses de départ et de fin.
+## Vérifications de la V8.2
+
+Protocole de contrôle de la distribution sous Chromium avec Playwright sur serveur local et écran mobile simulé de 390 × 844. Lecture de chaque variante hors ligne, ralenti, pause, navigation, réduction des animations, panne de vidéo et requêtes HTTP partielles. Passage depuis la V8.1 avec le journal V7, contrôle des graphiques et des matériels, import et migration directs depuis la V7. Aucun fichier de sauvegarde personnel n’est inclus dans le ZIP.
 
 ## Limites et vérifications à faire sur iPhone
 
